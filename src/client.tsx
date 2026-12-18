@@ -72,6 +72,8 @@ export function validate(path: string, x: any) {
     throw Error("Unexpected response. Refresh to reconnect.");
 }
 export function scopeFor(loc: { pathname: string; search: string }) {
+  if (loc.pathname === "/projects" || loc.pathname === "/settings")
+    return "summary";
   const match = /^\/projects\/(\d+)\/([^/]+)$/.exec(loc.pathname);
   return match
     ? (match[2] === "board" && !loc.search ? "board:" : "index:") + match[1]
@@ -108,7 +110,13 @@ export function merge(s: any, result: Result) {
     events,
   };
 }
-export function LaneCards({ items, card, more, rows = false }) {
+export function LaneCards({
+  items,
+  card,
+  more,
+  rows = false,
+  height = "min(65vh, 900px)",
+}) {
   const ref = React.useRef<HTMLDivElement>(null);
   const v = useVirtualizer({
     count: items.length,
@@ -144,7 +152,7 @@ export function LaneCards({ items, card, more, rows = false }) {
     <div
       ref={ref}
       style={{
-        height: "min(65vh, 900px)",
+        height,
         overflowY: "auto",
         overflowAnchor: "none",
       }}

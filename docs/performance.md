@@ -1,5 +1,7 @@
 # Karya local performance and integration checks
 
+See the [follow-up PostgreSQL benchmark](postgres-performance.md) for 15 browser routes, dependency saves and repeated load tests against the merged revision.
+
 18 December 2026 · [Original review](integration-review.md) · [Verification](verification.md)
 
 ## What changed

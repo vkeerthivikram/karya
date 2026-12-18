@@ -26,6 +26,10 @@ server = None
 try:
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
     from models import Session, User, Task, Member, Project, now
+    from models import engine
+
+    with engine.connect() as connection:
+        print("Database", connection.exec_driver_sql("select version()").scalar())
 
     server = subprocess.Popen(
         [
@@ -245,6 +249,108 @@ uvicorn.run(workstation.app,host="127.0.0.1",port=8193,access_log=False,log_leve
                         .json()
                     )
             assert len(seen) == 1500
+            routes = {
+                "dashboard": "Dashboard",
+                "my-tasks": "My tasks",
+                "projects": "Projects",
+                "calendar": "All dates",
+                "inbox": "Inbox",
+                "settings": "Settings",
+                **{
+                    "projects/1/" + name: name.title()
+                    for name in (
+                        "list",
+                        "calendar",
+                        "timeline",
+                        "analytics",
+                        "team",
+                        "archive",
+                    )
+                },
+                "projects/1/assistant": "AI assistant",
+                "tasks/1500": "Board",
+            }
+            for route, view in routes.items():
+                timings = []
+                for trial in range(3):
+                    page.goto(host + "/" + route, wait_until="commit")
+                    timing = page.evaluate(
+                        """async view => {
+                      const ready = () => {
+                        const el = document.querySelector('article[data-view="' + view + '"]');
+                        return el && el.querySelector("h1") &&
+                          !el.querySelector('p[role=status]') &&
+                          (view !== "Board" || document.querySelector(".taskRead"));
+                      };
+                      if (!ready()) await new Promise(resolve => {
+                        const observer = new MutationObserver(() => {
+                          if (ready()) {observer.disconnect(); resolve()}
+                        });
+                        observer.observe(document, {childList:true, subtree:true});
+                        setTimeout(resolve, 12000);
+                      });
+                      if (!ready()) throw Error("View failed: " + view);
+                      return await window.frames();
+                    }""",
+                        view,
+                    )
+                    timings.append(round(timing))
+                print(
+                    "route",
+                    route,
+                    timings,
+                    "median",
+                    statistics.median(timings),
+                    "DOM",
+                    page.locator("*").count(),
+                )
+                if view in ("Calendar", "All dates", "Timeline"):
+                    container = ".timeline" if view == "Timeline" else ".calendar"
+                    first = page.locator(container + " button").first
+                    first.wait_for()
+                    first.evaluate("""button => {
+                      const scroller = button.closest('[style*="overflow-y: auto"]');
+                      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+                    }""")
+                    page.locator(container + " button").filter(
+                        has_text="Review monthly report 1500"
+                    ).wait_for()
+            # Exercise the actual editor, including a committed write and drawer close.
+            from sqlalchemy import text
+
+            with Session.begin() as s:
+                s.execute(
+                    text(
+                        "UPDATE tasks SET status='To do', details=json_build_object('blocked', id-1) WHERE id BETWEEN 2 AND 1498"
+                    )
+                )
+            edits = []
+            queries = []
+            for trial in range(3):
+                page.goto(host + "/tasks/1500")
+                page.get_by_role("button", name="Edit", exact=True).click()
+                page.locator("select[name=blocked]").select_option("1498")
+                page.locator(".taskEdit input[name=title]").fill(f"Chain edit {trial}")
+                with page.expect_response(
+                    lambda r: r.url.endswith("/api/do/edit")
+                ) as saved:
+                    elapsed = page.evaluate("""async () => {
+                      const start = performance.now();
+                      document.querySelector(".taskEdit").requestSubmit();
+                      while (document.querySelector(".taskEdit") && performance.now()-start < 20000)
+                        await frames();
+                      return (await frames()) - start;
+                    }""")
+                assert saved.value.status == 200, saved.value.text()[:250]
+                assert not page.locator(".taskEdit").count()
+                queries.append(int(saved.value.headers["x-queries"]))
+                edits.append(round(elapsed))
+                task = api.get("/api/tasks/1500").raise_for_status().json()
+                assert (
+                    task["details"]["blocked"] == 1498
+                    and task["title"] == f"Chain edit {trial}"
+                )
+            print("Dependency edit ms", edits, "SQL", queries)
             b.close()
             if Path(".local/load-venv/bin/locust").exists():
                 subprocess.run(

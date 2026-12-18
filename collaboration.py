@@ -26,28 +26,52 @@ def accessible(s, pid, uid):
 
 
 def check_dependencies(s, t, blocked):
+    if not blocked:
+        return
+    ancestors = set()
+    parent = t.parent
+    while parent:
+        ancestors.add(parent)
+        parent = s.get(Task, parent).parent
     seen = {t.id}
-    todo = [blocked] if blocked else []
+    todo = [blocked]
+    links = None
+    children = {}
     while todo:
         i = todo.pop()
         if i in seen:
             conflict(i != t.id, "Dependency cycle")
             continue
+        # Keep short chains cheap. For longer walks load only the project edges once.
+        if links is None and len(seen) > 4:
+            links = {}
+            edges = select(
+                Task.id, Task.parent, Task.details["blocked"].as_integer()
+            ).where(Task.project == t.project, Task.archived == "")
+            for task_id, parent_id, dependency in s.execute(edges):
+                links[task_id] = dependency
+                if parent_id:
+                    children.setdefault(parent_id, []).append(task_id)
         seen.add(i)
-        other = s.get(Task, i)
+        if links is None:
+            other = s.get(Task, i)
+            active = other and other.project == t.project and not other.archived
+        else:
+            active = i in links
         require(
-            other and other.project == t.project and not other.archived,
+            active,
             "Select an active task in this project",
             422,
         )
-        parent = t.parent
-        while parent:
-            conflict(parent != i, "A child cannot depend on its parent")
-            parent = s.get(Task, parent).parent
-        if other.details.get("blocked"):
-            todo.append(other.details["blocked"])
-        todo.extend(x.id for x in s.query(Task.id).filter_by(parent=i, archived=""))
-    if blocked and t.status == "Done":
+        conflict(i not in ancestors, "A child cannot depend on its parent")
+        dependency = other.details.get("blocked") if links is None else links[i]
+        if dependency:
+            todo.append(dependency)
+        if links is None:
+            todo.extend(x.id for x in s.query(Task.id).filter_by(parent=i, archived=""))
+        else:
+            todo.extend(children.get(i, ()))
+    if t.status == "Done":
         conflict(s.get(Task, blocked).status == "Done", "Finish the prerequisite first")
 
 

@@ -1,38 +1,59 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Folder, CircleCheck, CornerDownLeft } from "lucide-react";
 
-export function QuickOpen({ pages, projects, tasks, nav, openTask, close }) {
+export function QuickOpen({
+  pages,
+  projects,
+  tasks,
+  closedProjects,
+  nav,
+  openTask,
+  close,
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
-  const names = new Map(projects.map((p) => [p.id, p.name]));
-  const term = query.trim().toLowerCase();
-  const items = [
-    ...pages.map(([name, Icon]) => ({
-      Icon,
-      title: name === "All dates" ? "Calendar" : name,
-      info: "Workspace",
-      run: () => nav(name),
-    })),
-    ...projects.map((p) => ({
-      Icon: Folder,
-      title: p.name,
-      info: "Project",
-      run: () => nav("Board", p.id),
-    })),
-    ...tasks.map((t) => ({
-      Icon: CircleCheck,
-      title: t.title,
-      info: "K-" + t.id + " · " + names.get(t.project),
-      run: () => openTask(t),
-    })),
-  ]
-    .filter((item) =>
-      (item.title + " " + item.info)
-        .toLowerCase()
-        .includes(term.replace(/^#(?=\d)/, "k-")),
-    )
-    .slice(0, 60);
+  const items = useMemo(() => {
+    const term = query
+      .trim()
+      .toLowerCase()
+      .replace(/^#(?=\d)/, "k-");
+    const matches = (title, info) =>
+      !term || (title + " " + info).toLowerCase().includes(term);
+    const results = [];
+    const limit = 60;
+    for (const [name, Icon] of pages) {
+      const title = name === "All dates" ? "Calendar" : name;
+      if (matches(title, "Workspace"))
+        results.push({ Icon, title, info: "Workspace", run: () => nav(name) });
+      if (results.length === limit) return results;
+    }
+    const names = new Map();
+    for (const p of projects) {
+      names.set(p.id, p.name);
+      if (matches(p.name, "Project"))
+        results.push({
+          Icon: Folder,
+          title: p.name,
+          info: "Project",
+          run: () => nav("Board", p.id),
+        });
+      if (results.length === limit) return results;
+    }
+    for (const t of tasks) {
+      if (t.archived || closedProjects.has(t.project)) continue;
+      const info = "K-" + t.id + " · " + names.get(t.project);
+      if (matches(t.title, info))
+        results.push({
+          Icon: CircleCheck,
+          title: t.title,
+          info,
+          run: () => openTask(t),
+        });
+      if (results.length === limit) break;
+    }
+    return results;
+  }, [query, pages, projects, tasks, closedProjects, nav, openTask]);
   useEffect(() => {
     const el = dialog.current;
     el.showModal();

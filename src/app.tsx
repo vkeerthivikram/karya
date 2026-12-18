@@ -15,7 +15,7 @@ import {
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { BrowserRouter, Link, Navigate } from "react-router-dom";
 import { panels, pathFor, RouteError, useWorkspaceRoute } from "./routes";
-const WorkspaceSettings = React.lazy(() => import("./WorkspaceSettings"));
+import WorkspaceSettings from "./WorkspaceSettings";
 import React, { useState as use, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -54,13 +54,7 @@ import "./style.css";
 import "./features.css";
 import { Metadata, Properties } from "./TaskFields";
 const Discussion = React.lazy(() => import("./Discussion"));
-const loadView = (name) =>
-  React.lazy(() => import("./Views").then((m) => ({ default: m[name] })));
-const Timeline = loadView("Timeline"),
-  ProjectEdit = loadView("ProjectEdit"),
-  Insights = loadView("Insights"),
-  Batch = loadView("Batch"),
-  Plan = loadView("Plan");
+import { Timeline, ProjectEdit, Insights, Batch, Plan } from "./Views";
 
 import "./entrance.css";
 import "./workspace.css";
@@ -121,7 +115,9 @@ async function api<T>(
       "Content-Type": "application/json",
       "X-Karya": "1",
       ...(key ? { "Idempotency-Key": key } : {}),
-      ...(path === "state" ? { "X-Karya-View": scope } : {}),
+      ...(path === "state"
+        ? { "X-Karya-View": scope.replace(/^index(?=:|$)/, "catalog") }
+        : {}),
     },
     body: data ? JSON.stringify(data) : undefined,
   });
@@ -445,7 +441,7 @@ function App({ initial }) {
         s?.children?.[task.id] ||
         s.scope?.startsWith("index:")));
   const scope =
-    quick || (task && s.scope === "index")
+    quick || ((task || boardScope === "summary") && s?.scope === "index")
       ? "index"
       : boardScope.startsWith("board:") && needIndex && (partial || !s?.board)
         ? boardScope.replace("board:", "index:")
@@ -1110,11 +1106,7 @@ function App({ initial }) {
                 data-muted={day.getMonth() !== start.getMonth() || undefined}
               >
                 {day.getDate()}
-                {(byDate.get(day.toDateString()) || []).map((t) => (
-                  <button key={t.id} onClick={() => T(t)}>
-                    {t.title}
-                  </button>
-                ))}
+                <CalendarTasks items={byDate.get(day.toDateString())} open={T} />
               </div>
             );
           })}
@@ -1129,9 +1121,8 @@ function App({ initial }) {
         <QuickOpen
           pages={pages}
           projects={s.projects}
-          tasks={s.tasks.filter(
-            (x) => !x.archived && !closedProjects.has(x.project),
-          )}
+          tasks={s.tasks}
+          closedProjects={closedProjects}
           nav={nav}
           openTask={T}
           close={() => setQuick(false)}
@@ -2360,21 +2351,27 @@ function App({ initial }) {
 function pick(t) {
   return { id: t.id, version: t.version, project: t.project };
 }
-fetch("/api/config")
-  .then((r) => r.json())
-  .then(async (c) => {
-    config = c;
-    if (!c.workstation) cloud = await import("./login");
-    const initial = await api(
-      "state",
-      undefined,
-      true,
-      "",
-      scopeFor(location),
-    ).catch((err) => {
-      if (err.status === 401) return null;
-      throw err;
-    });
+function CalendarTasks({ items, open }) {
+  if (!items?.length) return null;
+  const card = (t) => (
+    <button key={t.id} onClick={() => open(t)}>{t.title}</button>
+  );
+  return items.length > 50 ? (
+    <LaneCards rows items={items} card={card} more={null} height="min(40vh, 360px)" />
+  ) : items.map(card);
+}
+
+Promise.all([
+  fetch("/api/config").then(async (r) => {
+    config = await r.json();
+    if (!config.workstation) cloud = await import("./login");
+  }),
+  api("state", undefined, true, "", scopeFor(location)).catch((err) => {
+    if (err.status === 401) return null;
+    throw err;
+  }),
+])
+  .then(([, initial]) => {
     signedIn = !!initial;
     createRoot(document.getElementById("root")!).render(
       <Boundary>

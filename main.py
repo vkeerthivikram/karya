@@ -122,14 +122,19 @@ def issue_session(request, s, u, authenticated, local):
 
 def session_user(request, s, local):
     check_api(request)
-    ticket = s.get(WebSession, cookie_digest(request))
+    session = (
+        s.query(WebSession, User)
+        .join(User, User.id == WebSession.user_id)
+        .filter(WebSession.digest == cookie_digest(request))
+        .one_or_none()
+    )
+    ticket, u = session or (None, None)
     stamp = now()
     check(
         ticket and ticket.local == local and ticket.expires > stamp,
         "Session expired",
         401,
     )
-    u = s.get(User, ticket.user_id)
     check(
         u and u.role != "suspended" and ticket.authenticated >= u.revoked,
         "Session revoked",
@@ -411,8 +416,14 @@ def state(
         return {"me": public(u)}
     baseline = revision(s, u)
     admin = u.role == "admin"
-    ids = [m.project for m in s.query(Member).filter_by(user=u.id, active=True)]
-    ps = s.query(Project).filter(Project.id.in_(ids)).order_by(Project.id).all()
+    ps = (
+        s.query(Project)
+        .join(Member, Member.project == Project.id)
+        .filter(Member.user == u.id, Member.active.is_(True))
+        .order_by(Project.id)
+        .all()
+    )
+    ids = [p.id for p in ps]
     managed = [p.id for p in ps if p.manager == u.id]
     members = (
         s.query(Member)
@@ -446,7 +457,7 @@ def state(
         .order_by(Event.id.desc())
         .limit(200)
     )
-    c = s.get(Config, 1)
+    c = s.get(Config, 1) if admin else None
     mode, _, key = x_karya_view.partition(":")
     scoped = next((p for p in ps if str(p.id) == key), None)
     if mode == "board" and scoped and not scoped.details.get("archived"):
@@ -455,9 +466,15 @@ def state(
             "tasks": [],
             "children": commands.child_totals(s, scoped.id),
         }
-    elif mode in ("index", "board"):
+    elif mode == "summary":
+        data = {"tasks": []}
+    elif mode in ("index", "board", "catalog"):
         data = commands.task_page(
-            s, [scoped.id] if scoped else ([] if key else ids), 0, compact=True
+            s,
+            [scoped.id] if scoped else ([] if key else ids),
+            0,
+            compact=True,
+            batch=mode == "catalog",
         )
     else:
         data = commands.task_page(s, ids, 0)

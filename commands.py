@@ -2,7 +2,7 @@
 
 import hashlib
 from fastapi import HTTPException
-from sqlalchemy import case, func, select, tuple_, event
+from sqlalchemy import case, func, select, tuple_, event, true
 from sqlalchemy.orm import Session as OrmSession
 from models import Task, Event, CommandReceipt, now
 from collaboration import require, active_member, stages
@@ -37,37 +37,66 @@ def lane(s, pid, status, total, after=None):
 
 
 def board(s, p):
-    # Rank only the narrow index columns. Fetch details for the first page
-    # of each stage, with totals and cursors from the same database snapshot.
-    ranked = (
-        select(
-            Task.id,
-            func.row_number().over(
-                partition_by=Task.status, order_by=(Task.rank, Task.id)
-            ).label("position"),
-            func.count().over(partition_by=Task.status).label("total"),
+    if s.bind.dialect.name == "postgresql":
+        # Count once, then use the project/stage/rank index for each bounded page.
+        counts = (
+            select(Task.status, func.count().label("total"))
+            .filter_by(project=p.id, archived="")
+            .group_by(Task.status)
+            .subquery()
         )
-        .filter_by(project=p.id, archived="")
-        .subquery()
-    )
-    query = (
-        select(Task, ranked.c.total)
-        .join(ranked, Task.id == ranked.c.id)
-        .where(ranked.c.position <= SIZE)
-        .order_by(Task.status, Task.rank, Task.id)
-    )
+        cards = (
+            select(*(getattr(Task, field) for field in TaskView.model_fields))
+            .filter_by(project=p.id, archived="")
+            .where(Task.status == counts.c.status)
+            .order_by(Task.rank, Task.id)
+            .limit(SIZE)
+            .lateral()
+        )
+        query = (
+            select(cards, counts.c.total)
+            .select_from(counts.join(cards, true()))
+            .order_by(cards.c.status, cards.c.rank, cards.c.id)
+        )
+    else:
+        query = ranked_board(p)
     lanes = {name: {"total": 0, "tasks": [], "next": None} for name in stages(p)}
-    for row, total in s.execute(query):
+    for row in s.execute(query):
+        total = row.total
         page = lanes[row.status]
         page["total"] = total
-        page["tasks"].append(task_data(row))
+        page["tasks"].append(dict(zip(TaskView.model_fields, row)))
         if total > SIZE and len(page["tasks"]) == SIZE:
             page["next"] = f"{row.rank}.{row.id}"
     return lanes
 
 
-def task_page(s, ids, after, compact=False):
-    size = 500 if compact else 150
+def ranked_board(p):
+    # Rank only the narrow index columns. Fetch details for the first page
+    # of each stage, with totals and cursors from the same database snapshot.
+    ranked = (
+        select(
+            Task.id,
+            func.row_number()
+            .over(partition_by=Task.status, order_by=(Task.rank, Task.id))
+            .label("position"),
+            func.count().over(partition_by=Task.status).label("total"),
+        )
+        .filter_by(project=p.id, archived="")
+        .subquery()
+    )
+    return (
+        select(
+            *(getattr(Task, field) for field in TaskView.model_fields), ranked.c.total
+        )
+        .join(ranked, Task.id == ranked.c.id)
+        .where(ranked.c.position <= SIZE)
+        .order_by(Task.status, Task.rank, Task.id)
+    )
+
+
+def task_page(s, ids, after, compact=False, *, batch=False):
+    size = (2000 if batch else 500) if compact else 150
     columns = {name: getattr(Task, name) for name in TaskView.model_fields}
     if compact:
         # Only templates need a description in the index.
@@ -81,8 +110,12 @@ def task_page(s, ids, after, compact=False):
         .order_by(Task.id)
         .limit(size + 1)
     )
-    rows = s.execute(query).mappings().all()
-    return {"tasks": rows[:size], "more": rows[size - 1]["id"] if len(rows) > size else None}
+    # FastAPI validates plain dicts directly, avoiding per-field ORM lookups.
+    rows = [dict(zip(columns, row)) for row in s.execute(query)]
+    return {
+        "tasks": rows[:size],
+        "more": rows[size - 1]["id"] if len(rows) > size else None,
+    }
 
 
 @event.listens_for(OrmSession, "after_flush")

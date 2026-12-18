@@ -1,6 +1,7 @@
 import { values, priorities, stages, opts, people } from "./forms";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { LaneCards } from "./client";
 import { CalendarRange, TriangleAlert } from "lucide-react";
 export function ProjectEdit({ project: p, act, local }) {
   const d = p.details || {};
@@ -83,21 +84,27 @@ export function Timeline({ tasks, project, date, T }) {
       )}
       {project.details.milestones && <p>{project.details.milestones}</p>}
       {!tasks.length && <p>Add tasks to see their deadlines here.</p>}
-      {sorted.map((t) => (
-        <button key={t.id} onClick={() => T(t)}>
-          <strong>{t.title}</strong>
-          <div>
-            <i
-              style={{
-                left: pos(t.details.start || t.due) + "%",
-                width:
-                  Math.max(1, pos(t.due) - pos(t.details.start || t.due)) + "%",
-              }}
-            />
-          </div>
-          <small>{date(t.due)}</small>
-        </button>
-      ))}
+      <LaneCards
+        rows
+        items={sorted}
+        more={null}
+        card={(t) => (
+          <button key={t.id} onClick={() => T(t)}>
+            <strong>{t.title}</strong>
+            <div>
+              <i
+                style={{
+                  left: pos(t.details.start || t.due) + "%",
+                  width:
+                    Math.max(1, pos(t.due) - pos(t.details.start || t.due)) +
+                    "%",
+                }}
+              />
+            </div>
+            <small>{date(t.due)}</small>
+          </button>
+        )}
+      />
     </section>
   );
 }
@@ -217,20 +224,12 @@ export function Batch({ tasks, members, act, busy }) {
             <option value="archive">Archive</option>
           </select>
           {action === "assign" && (
-            <select name="owner">
-              {people(members)}
-            </select>
+            <select name="owner">{people(members)}</select>
           )}
           {action === "priority" && (
-            <select name="priority">
-              {opts(priorities)}
-            </select>
+            <select name="priority">{opts(priorities)}</select>
           )}
-          {action === "status" && (
-            <select name="status">
-              {opts(stages)}
-            </select>
-          )}
+          {action === "status" && <select name="status">{opts(stages)}</select>}
           <button className="primary" disabled={!chosen.length || busy}>
             Apply changes
           </button>
@@ -285,9 +284,7 @@ export function Plan({ answer, act, busy, members, contextTask }) {
         </label>
         <label>
           Assignee
-          <select name="owner">
-            {people(members)}
-          </select>
+          <select name="owner">{people(members)}</select>
         </label>
         <label>
           Deadline
