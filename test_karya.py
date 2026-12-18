@@ -297,6 +297,37 @@ def test_cursor_membership():
     assert client.get(path, headers=headers(3)).json()["tasks"] == []
 
 
+def test_compact_cursor_and_template_body():
+    with Session.begin() as s:
+        s.add(User(id=115, role="manager", uid="compact", name="Manager"))
+        s.add(Project(id=197, manager=115))
+        s.add(Member(project=197, user=115, active=True))
+        for i in range(501):
+            s.add(
+                Task(
+                    project=197,
+                    creator=115,
+                    owner=115,
+                    title=str(i),
+                    due=now(),
+                    body="Description",
+                    details={"template": i == 500},
+                )
+            )
+    h = {**headers(115), "X-Karya-View": "index:197"}
+    page = client.get("/api/state", headers=h).json()
+    assert len(page["tasks"]) == 500 and page["more"] == page["tasks"][-1]["id"]
+    assert all(
+        t["body"] is None and "wake" not in t and "manual" not in t
+        for t in page["tasks"]
+    )
+    path = f"/api/tasks?compact=true&project=197&after={page['more']}"
+    last = client.get(path, headers=h).json()
+    assert last["more"] is None and len(last["tasks"]) == 1
+    assert last["tasks"][0]["body"] == "Description"
+    assert client.get(path, headers=headers(3)).json()["tasks"] == []
+
+
 def test_hook_signature_and_replay(monkeypatch):
     import secrets, datetime, base64, json
     from standardwebhooks.webhooks import Webhook

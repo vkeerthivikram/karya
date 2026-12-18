@@ -2,12 +2,10 @@ import React from "react";
 import { QueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import * as z from "zod/mini";
-import type { components, paths } from "./api.generated";
+import type { components } from "./api.generated";
 
 export type Schema = components["schemas"];
-export type Command = {
-  [P in keyof paths]: P extends `/api/do/${infer N}` ? N : never;
-}[keyof paths];
+export type { Command } from "./api.generated";
 export type Result = Schema["Ack"] & Partial<Schema["Answer"]>;
 export type Task = Schema["TaskView"];
 export const cache = new QueryClient({

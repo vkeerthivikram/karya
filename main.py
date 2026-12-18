@@ -1,5 +1,6 @@
 import os, secrets, hashlib
 import collaboration as work
+from collaboration import require as check
 from models import Note
 from fastapi.responses import Response
 from sqlalchemy import func
@@ -28,11 +29,6 @@ firebase_admin.initialize_app()
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
     return JSONResponse({"detail": "Invalid request fields"}, status_code=422)
-
-
-def check(ok, msg="Access denied", code=403):
-    if not ok:
-        raise HTTPException(code, msg)
 
 
 def db():
@@ -368,23 +364,6 @@ def latest(s=Depends(db), u=Depends(identity)):
     return {"revision": revision(s, u)}
 
 
-TASK_FIELDS = "id title body parent project owner creator priority status due version wake manual details archived rank"
-
-
-def task_page(s, ids, after):
-    rows = (
-        s.query(Task)
-        .filter(Task.project.in_(ids), Task.id > after)
-        .order_by(Task.id)
-        .limit(151)
-        .all()
-    )
-    return {
-        "tasks": [fields(t, TASK_FIELDS) for t in rows[:150]],
-        "more": rows[149].id if len(rows) > 150 else None,
-    }
-
-
 @app.get("/api/tasks/{tid}", response_model=contracts.TaskView)
 def one_task(tid: int, s=Depends(db), u=Depends(identity)):
     t = (
@@ -417,7 +396,7 @@ def more_tasks(
     ids = s.query(Member.project).filter_by(user=u.id, active=True)
     if project:
         ids = ids.filter(Member.project == project)
-    return (commands.compact_page if compact else task_page)(s, ids, after)
+    return commands.task_page(s, ids, after, compact)
 
 
 @app.get(
@@ -477,11 +456,11 @@ def state(
             "children": commands.child_totals(s, scoped.id),
         }
     elif mode in ("index", "board"):
-        data = commands.compact_page(
-            s, [scoped.id] if scoped else ([] if key else ids), 0
+        data = commands.task_page(
+            s, [scoped.id] if scoped else ([] if key else ids), 0, compact=True
         )
     else:
-        data = task_page(s, ids, 0)
+        data = commands.task_page(s, ids, 0)
     return dict(
         me=public(u),
         preferences=u.prefs,
@@ -583,8 +562,7 @@ def change(op, d, s, u, key):
     wake = False
 
     def active(i):
-        m = s.get(Member, (pid, i))
-        return m and m.active and s.get(User, i).role in ("member", "manager", "admin")
+        return work.active_member(s, pid, i)
 
     def target():
         v = s.get(User, d.user)
@@ -921,25 +899,20 @@ def change(op, d, s, u, key):
                 t.version = 1 if op == "create" else t.version + 1
             s.flush()
             tid = t.id
+    action = op
+    if op == "approve":
+        action += " " + d.action
+    elif op == "role" and d.role:
+        action += " " + d.role
+    elif op == "status":
+        action += " " + t.status
     s.add(
         Event(
             actor=u.id,
             project=pid if op not in ("role", "settings") else None,
             task=tid,
-            recipient=d.user
-            if op in ("request", "approve", "handover", "role")
-            else None,
-            action=" ".join(
-                filter(
-                    None,
-                    [
-                        op,
-                        d.action if op == "approve" else "",
-                        d.role if op == "role" else "",
-                        t.status if op == "status" else "",
-                    ],
-                )
-            ),
+            recipient=d.user if op in ("request", "approve", "handover", "role") else None,
+            action=action,
         )
     )
     result = commands.finish(s, {"id": tid or pid})

@@ -1,7 +1,7 @@
+import { values, priorities, stages, opts, people } from "./forms";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarRange, TriangleAlert } from "lucide-react";
-const values = (e) => Object.fromEntries(new FormData(e.currentTarget));
 export function ProjectEdit({ project: p, act, local }) {
   const d = p.details || {};
   return (
@@ -218,25 +218,17 @@ export function Batch({ tasks, members, act, busy }) {
           </select>
           {action === "assign" && (
             <select name="owner">
-              {members.map((m) => (
-                <option value={m.id} key={m.id}>
-                  {m.name}
-                </option>
-              ))}
+              {people(members)}
             </select>
           )}
           {action === "priority" && (
             <select name="priority">
-              <option>High</option>
-              <option>Medium</option>
-              <option>Low</option>
+              {opts(priorities)}
             </select>
           )}
           {action === "status" && (
             <select name="status">
-              <option>To do</option>
-              <option>In progress</option>
-              <option>Done</option>
+              {opts(stages)}
             </select>
           )}
           <button className="primary" disabled={!chosen.length || busy}>
@@ -294,11 +286,7 @@ export function Plan({ answer, act, busy, members, contextTask }) {
         <label>
           Assignee
           <select name="owner">
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
+            {people(members)}
           </select>
         </label>
         <label>

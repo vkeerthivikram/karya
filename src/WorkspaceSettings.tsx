@@ -1,9 +1,8 @@
+import { values, opts } from "./forms";
 import Account from "./Account";
 import { useState as use, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { panels } from "./routes";
-const values = (e) => Object.fromEntries(new FormData(e.currentTarget));
-const val = (e) => e.target.value;
 function Operations({ api, revision }) {
   const [metrics, set] = use<any>(),
     [failed, error] = use(false);
@@ -122,7 +121,6 @@ export default function WorkspaceSettings({
   act,
   user,
   avatar,
-  opts,
   events,
   busy,
   api,
@@ -138,7 +136,7 @@ export default function WorkspaceSettings({
           value={u.role}
           aria-label={"Role for " + u.name}
           onChange={(e) => {
-            const role = val(e),
+            const role = e.target.value,
               managed =
                 role === "suspended" &&
                 s.oversight.some((x) => x.manager === u.id);
@@ -295,16 +293,14 @@ export default function WorkspaceSettings({
                 Email delivery →
               </Link>
               <h2>Reminder timing · minutes</h2>
-              {["before", "repeat", "escalate", "cooldown"].map((k) => (
+              {Object.entries({
+                before: "Before deadline",
+                repeat: "Repeat every",
+                escalate: "Escalate after",
+                cooldown: "Manual cooldown",
+              }).map(([k, label]) => (
                 <label key={k}>
-                  {
-                    {
-                      before: "Before deadline",
-                      repeat: "Repeat every",
-                      escalate: "Escalate after",
-                      cooldown: "Manual cooldown",
-                    }[k]
-                  }
+                  {label}
                   <input
                     name={k}
                     type="number"

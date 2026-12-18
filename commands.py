@@ -2,7 +2,7 @@
 
 import hashlib
 from fastapi import HTTPException
-from sqlalchemy import func, select, tuple_, event
+from sqlalchemy import case, func, select, tuple_, event
 from sqlalchemy.orm import Session as OrmSession
 from models import Task, Event, CommandReceipt, now
 from collaboration import require, active_member, stages
@@ -66,39 +66,23 @@ def board(s, p):
     return lanes
 
 
-def compact_page(s, ids, after):
-    # Templates need their description when selected in the editor.
-    from sqlalchemy import case
-
-    cols = [
-        Task.id,
-        Task.title,
-        Task.project,
-        Task.creator,
-        Task.owner,
-        Task.priority,
-        Task.status,
-        Task.parent,
-        Task.due,
-        Task.rank,
-        Task.archived,
-        Task.details,
-        Task.version,
-        case((Task.details["template"].as_boolean(), Task.body), else_=None).label(
-            "body"
-        ),
-    ]
-    rows = (
-        s.execute(
-            select(*cols)
-            .where(Task.project.in_(ids), Task.id > after)
-            .order_by(Task.id)
-            .limit(501)
-        )
-        .mappings()
-        .all()
+def task_page(s, ids, after, compact=False):
+    size = 500 if compact else 150
+    columns = {name: getattr(Task, name) for name in TaskView.model_fields}
+    if compact:
+        # Only templates need a description in the index.
+        del columns["manual"], columns["wake"]
+        columns["body"] = case(
+            (Task.details["template"].as_boolean(), Task.body)
+        ).label("body")
+    query = (
+        select(*columns.values())
+        .where(Task.project.in_(ids), Task.id > after)
+        .order_by(Task.id)
+        .limit(size + 1)
     )
-    return {"tasks": rows[:500], "more": rows[499]["id"] if len(rows) > 500 else None}
+    rows = s.execute(query).mappings().all()
+    return {"tasks": rows[:size], "more": rows[size - 1]["id"] if len(rows) > size else None}
 
 
 @event.listens_for(OrmSession, "after_flush")
