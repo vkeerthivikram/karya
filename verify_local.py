@@ -1,6 +1,8 @@
 """Integration test with a temporary PostgreSQL DB and test-only SMTP server."""
 
 import os, sys, secrets, time, subprocess, re
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from pathlib import Path
 import httpx, pyotp
 from playwright.sync_api import sync_playwright
@@ -62,6 +64,20 @@ def req(actor, op="", expected=200, **kw):
 credentials = {}
 
 
+def check_themes(page, view):
+    switch = page.get_by_role("button", name="Theme", exact=True)
+    for mode, accent in [("light", "#ae2d56"), ("dark", "#ff91aa")]:
+        if page.evaluate("getComputedStyle(document.documentElement).colorScheme") != mode:
+            switch.click()
+        assert page.evaluate(
+            "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()"
+        ) == accent
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        if directory := os.getenv("KARYA_THEME_PREVIEWS"):
+            page.screenshot(path=Path(directory) / f"{view}-{mode}.png", animations="disabled")
+    switch.click()
+
+
 def register(browser, user):
     email = user + "@karya.test"
     page = browser.new_context().new_page()
@@ -76,6 +92,10 @@ def register(browser, user):
             assert page.evaluate("document.body.scrollWidth<=innerWidth"), width
             if os.getenv("KARYA_CAPTURE") and width in (390, 1440):
                 page.screenshot(path=f"docs/setup-{width}.png", full_page=True)
+        check_themes(page, "setup")
+    elif user == "lead":
+        page.get_by_text("Register", exact=True).wait_for()
+        check_themes(page, "login")
     page.locator("[name=email]").fill(email)
     password = secrets.token_hex(14)
     credentials[user] = password
@@ -98,6 +118,9 @@ def register(browser, user):
     page.locator("[name=code]").fill("invalid")
     page.get_by_text("Verify", exact=True).click()
     page.get_by_role("alert").wait_for()
+    # Avoid submitting an expiring code during the browser round trip.
+    while time.time() % 30 > 28:
+        time.sleep(0.1)
     first_factor = pyotp.TOTP(secret).now()
     page.locator("[name=code]").fill(first_factor)
     with page.expect_response(
@@ -120,6 +143,7 @@ def register(browser, user):
     if user == "admin":
         page.get_by_text("Welcome to Karya").wait_for()
         page.wait_for_url(url + "/dashboard?entry=first")
+        check_themes(page, "dashboard")
         assert not req(token)["projects"] and not req(token)["tasks"]
         assert httpx.get(url + "/api/local/setup", headers={"X-Karya": "1"}).json() == {
             "needed": False
@@ -187,6 +211,12 @@ def register(browser, user):
             "Sliding renewal, separate MFA freshness, cancellation and session rotation passed"
         )
         page.get_by_role("link", name="Dashboard").click()
+        preview = page.locator(".monthPreview")
+        current_month = preview.locator("h2").inner_text()
+        preview.get_by_label("Show next month").click()
+        assert preview.locator("h2").inner_text() != current_month
+        preview.get_by_text("Today", exact=True).click()
+        assert preview.locator("h2").inner_text() == current_month
         page.get_by_role("button", name="Manage access").click()
         for panel in [
             "Approvals",
@@ -340,17 +370,22 @@ try:
         )
         lead_page.get_by_text("Save task", exact=True).click()
         lead_page.locator(".card").wait_for()
+        check_themes(lead_page, "board")
         t = req(lead)["tasks"][0]["id"]
         print(
             "Browser approvals, project creation, membership, assignee and backdated deadline passed"
         )
+        worker.set_viewport_size(dict(width=390, height=844))
+        worker.get_by_text("Check access").click()
+        worker.locator(".card").wait_for()
+        worker.get_by_role("button", name="Theme", exact=True).click()
+        worker.reload()
+        worker.locator(".card").wait_for()
+        assert worker.evaluate("document.documentElement.classList.contains('dark')")
         worker.evaluate("""() => {
           window.motionLog = [];
           document.addEventListener("animationstart", e => motionLog.push(e.animationName));
         }""")
-        worker.set_viewport_size(dict(width=390, height=844))
-        worker.get_by_text("Check access").click()
-        worker.locator(".card").wait_for()
         worker.get_by_role("button", name="Quick open").click()
         search = worker.get_by_role("combobox", name="Search workspace")
         search.fill(f"#{t}")
@@ -358,6 +393,8 @@ try:
         worker.get_by_role("dialog", name="Task details").wait_for()
         worker.wait_for_function("motionLog.includes('task-panel')")
         assert worker.locator(".taskRead h2").inner_text() == "Research"
+        if directory := os.getenv("KARYA_THEME_PREVIEWS"):
+            worker.screenshot(path=Path(directory) / "details-dark.png", animations="disabled")
         assert worker.get_by_role("button", name="Edit", exact=True).count() == 0
         worker.keyboard.press("Escape")
         worker.get_by_role("link", name="List", exact=True).click()
@@ -459,6 +496,28 @@ try:
             "Confirmed board move, drawer motion, day filtering and reduced motion passed"
         )
         lead_page.set_viewport_size(dict(width=1440, height=900))
+        original = req(employee)["tasks"][0]
+        assert original["id"] == t and original["status"] == "In progress"
+        ready = Barrier(2)
+
+        def race(actor, status):
+            with httpx.Client() as client:
+                ready.wait(timeout=10)
+                result = client.patch(
+                    url + f"/api/tasks/{t}",
+                    headers={"X-Karya": "1", "Cookie": "__session=" + actor,
+                             "Idempotency-Key": secrets.token_hex(16)},
+                    json={"status": status, "project": pid, "version": original["version"]},
+                )
+                return result.status_code, status
+
+        with ThreadPoolExecutor(2) as pool:
+            results = sorted(pool.map(race, [lead, employee], ["To do", "Done"]))
+        assert [code for code, _ in results] == [200, 409], results
+        saved = req(employee)["tasks"][0]
+        assert saved["status"] == results[0][1] and saved["version"] == original["version"] + 1
+        req(lead, "status", project=pid, id=t, version=saved["version"], status="In progress")
+        print("Simultaneous PM and employee edits: one persisted, stale update rejected")
         lead_page.goto(url + f"/projects/{pid}/team")
         lead_page.get_by_text("Project settings", exact=True).click()
         lead_page.locator("[name=workflow]").fill("Review")
@@ -467,6 +526,7 @@ try:
         lead_page.get_by_text("Project saved", exact=False).wait_for()
         lead_page.get_by_role("link", name="Board", exact=True).click()
         lead_page.locator(".lane h3", has_text="Review").wait_for()
+        lead_page.get_by_text("No tasks in Review", exact=True).wait_for()
         lead_page.get_by_role("button", name="New task", exact=True).first.click()
         lead_page.get_by_label("Task title").fill("Work item")
         lead_page.locator(".moreFields summary").click()

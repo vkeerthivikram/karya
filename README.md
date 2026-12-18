@@ -2,7 +2,7 @@
 
 A project workspace with approval-based access, separately assigned subtasks, overdue reminders and AI-assisted planning.
 
-[GitHub Actions deployment](docs/github.md) · [Test record](docs/verification.md) · [Before and after benchmarks](docs/performance.md) · [Architecture and operations](docs/operations.md)
+[GitHub Actions deployment](docs/github.md) · [Latest local sweep](docs/local-sweep.md) · [Test record](docs/verification.md) · [Before and after benchmarks](docs/performance.md) · [Architecture and operations](docs/operations.md)
 
 ## Start an empty workspace
 

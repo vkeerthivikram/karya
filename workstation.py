@@ -410,18 +410,32 @@ async def updates(request: Request, since: int):
         value = await run_in_threadpool(current_revision, request)
         if value != since or time.monotonic() >= end:
             return {"revision": value}
-        if await request.is_disconnected():
-            return {"revision": since}
-        while observed == generation and time.monotonic() < end:
-            if await request.is_disconnected():
-                return {"revision": since}
+        # A zero-time disconnect probe can miss the message through ASGI
+        # middleware. Wait for either event and always reap the losing task.
+        async def disconnected():
+            while (await request.receive())["type"] != "http.disconnect":
+                pass
+
+        async def changed():
             async with signal:
-                try:
-                    await asyncio.wait_for(
-                        signal.wait_for(lambda: generation != observed), timeout=3
-                    )
-                except TimeoutError:
-                    pass
+                await signal.wait_for(lambda: generation != observed)
+
+        closed = asyncio.create_task(disconnected())
+        updated = asyncio.create_task(changed())
+        try:
+            await asyncio.wait(
+                {closed, updated}, timeout=max(0, end - time.monotonic()),
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if closed.done():
+                closed.result()
+                return {"revision": since}
+            if updated.done():
+                updated.result()
+        finally:
+            closed.cancel()
+            updated.cancel()
+            await asyncio.gather(closed, updated, return_exceptions=True)
 
 
 def worker():

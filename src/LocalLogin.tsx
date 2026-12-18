@@ -131,13 +131,24 @@ export function LocalLogin({ ready, confirming = false }) {
           hidden={!creating && !login && stage !== "recover" && !reset}
         >
           <Field name="email" label="Work email" locked={verify || factor} />
-          <Field
-            name="password"
-            label={reset ? "New password" : "Password"}
-            password
-            newPassword={creating || reset}
-            locked={verify || factor}
-          />
+          <div className="passwordGroup">
+            <Field
+              name="password"
+              label={reset ? "New password" : "Password"}
+              password
+              newPassword={creating || reset}
+              locked={verify || factor}
+            />
+            {login && !confirming && (
+              <button
+                type="button"
+                className="link passwordHelp"
+                onClick={() => setStage("reset")}
+              >
+                Forgot password?
+              </button>
+            )}
+          </div>
           {creating && <small>Use at least 12 characters.</small>}
           {(creating || reset) && (
             <>
@@ -212,15 +223,6 @@ export function LocalLogin({ ready, confirming = false }) {
         {verify && (
           <button value="resend" className="link" disabled={busy}>
             Resend code
-          </button>
-        )}
-        {login && !confirming && (
-          <button
-            type="button"
-            className="link"
-            onClick={() => setStage("reset")}
-          >
-            Forgot password?
           </button>
         )}
         {(reset || verify || factor || stage === "recover") && (

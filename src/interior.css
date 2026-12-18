@@ -1,35 +1,5 @@
-/* The shell uses the login paper, pine ink and the same cached print. */
 .app {
-  --paper: #f9f9f5;
-  --ink: #153e32;
-  --mist: #eef4ef;
-  --sand: #fbf3e4;
-  --track: #e5ebe6;
-  --wash: #fff7e7;
-  --warm: #865518;
-  --quiet: #5a6863;
-  --line: #e3e8e4;
-  --soft: #f5f7f5;
-  --sel: #dfefe5;
-  --green: #135c45;
-  color: #1a302b;
   font-variant-numeric: tabular-nums;
-}
-.app.dark {
-  --paper: #171f1f;
-  --bg: #111918;
-  --ink: #ecf7ee;
-  --soft: #1c2725;
-  --mist: #19352d;
-  --sand: #332b1f;
-  --track: #344340;
-  --wash: #1d2925;
-  --warm: #f5c87b;
-  --green: #91debc;
-  --sel: #204b3b;
-  --quiet: #adbdb7;
-  --line: #30403b;
-  color: #ecf4ef;
 }
 .app aside {
   background: var(--paper);
@@ -810,7 +780,6 @@ body:has(.shade) {
 .app .projectHeading .projectArt {
   flex: 0 0 72px;
   height: 68px;
-  clip-path: url(#valley-windows);
   background-position: 50% 27%;
 }
 .projectStats > span:last-child {

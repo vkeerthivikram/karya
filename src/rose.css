@@ -1,0 +1,1002 @@
+/* Carbon & Rose. Semantic status colours stay separate from the accent. */
+:root {
+  color-scheme: light;
+  --ink: #2c2228;
+  --bg: #fffdfd;
+  --quiet: #71626a;
+  --soft: #f5eff1;
+  --line: #e9dfe3;
+  --paper: #faf5f7;
+  --sel: #fbe3eb;
+  --mist: #e9f6f2;
+  --sand: #fff2d9;
+  --track: #ebdfe4;
+  --wash: #fff7ec;
+  --accent: #ae2d56;
+  --on-accent: #fff;
+  --warm: #845016;
+  --field-border: #cdbdc4;
+  --green: var(--accent);
+  color: var(--ink);
+  background: var(--bg);
+  caret-color: var(--accent);
+}
+:root.dark {
+  color-scheme: dark;
+  --ink: #f8f1f4;
+  --bg: #201e22;
+  --quiet: #b6abb3;
+  --soft: #2b282d;
+  --line: #3a363c;
+  --paper: #18171a;
+  --sel: #482c37;
+  --mist: #163936;
+  --sand: #392d22;
+  --track: #41383e;
+  --wash: #30272a;
+  --accent: #ff91aa;
+  --on-accent: #30151d;
+  --warm: #ffd38e;
+  --field-border: #655961;
+}
+.themeSwitch .lucide-sun,
+.dark .themeSwitch .lucide-moon,
+.confirmLogin .themeSwitch {
+  display: none;
+}
+.dark .themeSwitch .lucide-sun {
+  display: block;
+}
+.entryLeft {
+  position: relative;
+}
+.entryLeft > .themeSwitch {
+  position: absolute;
+  right: 22px;
+  top: 22px;
+  padding: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.entrance > .valley,
+.app .projectHeading .projectArt {
+  background-color: #9b435e;
+  background-blend-mode: luminosity;
+}
+.dark .entrance > .valley {
+  background-color: #613846;
+}
+.reached span {
+  color: var(--on-accent);
+}
+.steps li:not(.reached) span {
+  background: var(--soft);
+}
+::selection {
+  color: #30151d;
+  background: #ffc3d2;
+}
+:where(.app, .entrance) * {
+  scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent;
+  scrollbar-width: thin;
+}
+:is(.app, .entrance)
+  :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+:is(.app, .entrance) :is(button, .routeLink, select):hover {
+  border-color: color-mix(in srgb, var(--green) 34%, transparent);
+}
+:is(.app, .entrance) .primary {
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 0;
+  font-weight: 625;
+  box-shadow:
+    0 2px 4px #4d102126,
+    inset 0 1px 0 #ffffff2e;
+}
+:is(.app, .entrance) .primary:enabled:hover {
+  background: color-mix(in srgb, var(--accent) 87%, var(--ink));
+}
+:is(.app, .entrance) .primary:active {
+  box-shadow: inset 0 2px 4px #57112640;
+}
+.brand i {
+  clip-path: none;
+  background: url(/mark.svg) center / contain no-repeat;
+  width: 1.12em;
+  height: 1.12em;
+}
+.brand {
+  font-weight: 770;
+  letter-spacing: -0.04em;
+}
+.entrance {
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0;
+  grid-template-columns: 49fr 51fr;
+  align-items: stretch;
+}
+.entrance > .valley {
+  border-radius: 0;
+  align-self: stretch;
+  max-height: none;
+  background-position: center 46%;
+  background-size: cover;
+}
+.entryLeft {
+  padding: clamp(28px, 6vh, 80px) 40px clamp(26px, 5vh, 60px);
+}
+.entryLeft > .brand {
+  color: var(--ink);
+  font-size: 29px;
+  gap: 9px;
+}
+.entryBody h1 {
+  color: var(--ink);
+  font-weight: 515;
+  font-size: clamp(40px, 3.7vw, 58px);
+  letter-spacing: -0.04em;
+}
+.entryBody h1 em {
+  color: var(--accent);
+  font-style: normal;
+}
+.entryBody > p {
+  color: var(--quiet);
+  margin: 12px 0 31px;
+  font-size: 16px;
+}
+.entrance form,
+.entryFields:not([hidden]) {
+  gap: 19px;
+}
+.entrance label.authField {
+  font-weight: 620;
+  gap: 8px;
+}
+.entrance .authField > span,
+.entrance .authField > input {
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  height: 50px;
+  background: var(--bg);
+  gap: 12px;
+  font-size: 15px;
+  padding-inline: 15px;
+}
+.entrance .authField > span:focus-within {
+  outline: 3px solid var(--sel);
+  border-color: var(--accent);
+}
+.entrance .authField > span input:focus {
+  outline: none;
+}
+.authField svg,
+.trust svg {
+  color: var(--quiet);
+}
+.entrance .enter {
+  height: 50px;
+  border-radius: 10px;
+  margin: 3px 0 0;
+  font-size: 15px;
+}
+.entrance .link,
+.factor summary {
+  color: var(--green);
+  font-weight: 600;
+}
+.passwordGroup {
+  position: relative;
+}
+.entrance .passwordHelp {
+  font-size: 13px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 0;
+  min-height: 20px;
+}
+.entrance .registerLine {
+  margin-top: 1px;
+  font-size: 14px;
+}
+.entrance .registerLine + .link {
+  font-size: 13px;
+  margin-top: -15px;
+  color: var(--quiet);
+  font-weight: 490;
+}
+.entrance .link:hover {
+  border-color: transparent;
+  text-underline-offset: 3px;
+}
+.trust {
+  color: var(--quiet);
+  font-size: 13px;
+  gap: 7px;
+}
+.trust svg {
+  color: var(--green);
+  height: 16px;
+  width: 16px;
+}
+.reached span,
+.steps li:nth-child(2).reached:before {
+  background-color: var(--green);
+}
+.app aside {
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+  padding: 24px 14px 14px;
+}
+.app aside .brand {
+  color: var(--ink);
+  margin: 0 12px 29px;
+  font-size: 25px;
+  gap: 10px;
+}
+.app aside .find {
+  background: var(--bg);
+  border-color: var(--line);
+  box-shadow: none;
+  color: var(--ink);
+  margin-bottom: 22px;
+  min-height: 38px;
+}
+.app aside .find kbd {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+  letter-spacing: 0;
+}
+.app aside .navTitle,
+.app aside section b {
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  font-weight: 560;
+  color: var(--quiet);
+}
+.navTitle {
+  margin: 0 11px 7px;
+}
+.app aside :is(button, .routeLink) {
+  color: var(--ink);
+  min-height: 39px;
+  border-radius: 8px;
+  gap: 12px;
+  font-size: 14px;
+}
+.app aside :is(button, .routeLink):hover {
+  background-color: var(--soft);
+  border-color: transparent;
+  color: var(--ink);
+}
+.app aside .routeLink.sel {
+  background: var(--sel);
+  color: var(--accent);
+  font-weight: 590;
+  border-color: transparent;
+}
+.app aside .routeLink.sel svg {
+  color: var(--accent);
+}
+.app aside hr {
+  margin: 20px 10px 16px;
+  border-color: var(--line);
+}
+.app aside section {
+  margin-bottom: 5px;
+}
+.app aside footer {
+  padding: 17px 10px 5px;
+  color: var(--ink);
+}
+.app aside footer small {
+  color: var(--quiet);
+}
+.app header {
+  height: 57px;
+  padding-inline: clamp(16px, 2.4vw, 40px);
+}
+.app header b {
+  font-weight: 620;
+}
+.app h1,
+.app h2 {
+  letter-spacing: -0.03em;
+}
+.app article {
+  padding-top: 28px;
+}
+.app .horizon {
+  background: #301b24;
+  border-radius: 16px;
+  isolation: isolate;
+  display: block;
+}
+.app .horizon .valley {
+  display: block;
+  position: absolute;
+  inset: 0;
+  height: auto;
+  mask-image: none;
+  background: #74384e url(/vista.webp) center 49% / cover no-repeat;
+  background-blend-mode: luminosity;
+  opacity: 1;
+}
+.app .horizon > div:first-child {
+  padding: 35px 38px;
+  max-width: 65%;
+}
+.app .horizon h1 {
+  color: #fff;
+  font-size: 39px;
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+}
+.app .horizon p {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #f6dfe7;
+  font-size: 14px;
+  margin: 10px 0 23px;
+}
+.app .horizon p svg {
+  height: 15px;
+  width: 15px;
+}
+.app .horizon button {
+  background: #fff;
+  color: #30151d;
+  border: 0;
+  box-shadow: none;
+  font-size: 13px;
+  gap: 8px;
+  min-height: 38px;
+  padding-inline: 14px;
+}
+.app .horizon button:hover:enabled {
+  background: #ffe2eb;
+}
+.horizon .primary b {
+  background: #ffe2eb;
+  color: #9f214a;
+}
+.startGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(268px, 31%);
+  gap: clamp(30px, 5vw, 82px);
+  margin-top: 38px;
+  align-items: start;
+}
+.app .onboarding {
+  margin: 0;
+  max-width: none;
+  min-width: 0;
+}
+.app .onboarding h2:first-child {
+  font-weight: 650;
+  font-size: 23px;
+  margin: 0 0 9px;
+}
+.onboarding p {
+  line-height: 1.65;
+  margin-bottom: 22px;
+}
+.app .onboarding button {
+  padding: 19px 4px;
+  gap: 15px;
+  background: none;
+  border-color: var(--line);
+}
+.app .onboarding button:hover {
+  background: var(--soft);
+}
+.app .onboarding button svg:first-child {
+  background: var(--sel);
+  color: var(--green);
+  height: 42px;
+  width: 42px;
+  border-radius: 12px;
+}
+.app .onboarding button:nth-of-type(2) svg:first-child {
+  color: var(--warm);
+  background: var(--sand);
+}
+.app .onboarding button:nth-of-type(3) svg:first-child {
+  color: #128369;
+  background: var(--mist);
+}
+.onboarding b {
+  font-weight: 640;
+}
+.monthPreview {
+  background: var(--soft);
+  padding: 18px 21px;
+  border-radius: 16px;
+}
+.app .monthPreview h2 {
+  margin: 0 auto 0 0;
+  font-size: 16px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+}
+.monthPreview section {
+  gap: 2px;
+}
+.app .monthPreview button {
+  padding: 7px;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+}
+.app .monthPreview button:hover {
+  background: var(--sel);
+  color: var(--green);
+}
+.dates {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px 0;
+  place-items: center;
+  margin: 12px 0 16px;
+  font-size: 13px;
+  font-weight: 530;
+}
+.dates small {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 540;
+}
+.dates span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.dates span[aria-current] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.monthPreview section:last-child {
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+  min-height: 40px;
+}
+.monthPreview a {
+  color: var(--green);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 640;
+}
+.monthPreview a:hover {
+  text-decoration: underline;
+}
+.app .week button:first-child,
+.app .week button[aria-pressed="true"] {
+  background: var(--sel);
+  border-color: transparent;
+  color: var(--green);
+}
+.app .week button:hover {
+  border-color: var(--green);
+}
+.app .week button :is(b, small) {
+  color: inherit;
+}
+.app .week button[aria-pressed="true"] {
+  outline: 2px solid var(--green);
+}
+.app .week button:first-child:not([aria-pressed="true"]) {
+  box-shadow: none;
+}
+
+.app .projectHeading .projectArt {
+  flex: 0 0 54px;
+  height: 54px;
+  border-radius: 14px;
+  background-image: url(/vista.webp);
+  background-position: 81% 50%;
+  background-size: cover;
+}
+.app .projectHeading h1 {
+  font-size: 27px;
+  letter-spacing: -0.035em;
+}
+.app nav .active {
+  border-color: transparent transparent var(--green);
+}
+.app nav .active,
+.app nav .active svg {
+  color: var(--green);
+}
+.app .insightGrid h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.app .insightGrid h2 svg {
+  color: var(--warm);
+}
+.app .insightGrid .featurePanel a {
+  display: block;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.app .insightGrid .featurePanel a:hover {
+  text-decoration: underline;
+}
+.app .taskMeta small {
+  background: var(--sel);
+  color: var(--green);
+  font-weight: 580;
+  margin: 0 6px 4px 0;
+}
+.app .board .laneEmpty {
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding: 10px;
+}
+.app .board .lane h3 {
+  overflow-wrap: anywhere;
+}
+.app .avatar.a1 {
+  background: #fce3d2;
+  color: #6b381c;
+}
+.confirmLogin,
+.confirmLogin .entrance {
+  background: var(--bg);
+  color: var(--ink);
+}
+.confirmLogin::backdrop {
+  background: #130e1266;
+}
+.app .monthPreview button {
+  min-width: 32px;
+  min-height: 32px;
+  justify-content: center;
+}
+.app .monthPreview a {
+  min-height: 32px;
+}
+@media (max-width: 760px) {
+  .app .monthPreview button,
+  .app .monthPreview a {
+    min-height: 44px;
+  }
+  .app .monthPreview button {
+    min-width: 44px;
+  }
+  .app .board .lane .addCard {
+    padding: 9px;
+  }
+}
+
+.app .filters label {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 9px;
+  padding-inline: 12px;
+}
+.app .filters input:focus-visible {
+  outline: none;
+}
+.app .filters select {
+  font-size: 13px;
+  background: var(--soft);
+  border-color: transparent;
+  border-radius: 9px;
+}
+.app .board {
+  gap: 17px;
+}
+.app .board .lane {
+  padding: 11px;
+  background: var(--soft);
+  border-radius: 14px;
+}
+.app .board .lane[data-target] {
+  background: var(--sel);
+  outline: 1px dashed var(--green);
+}
+.app .lane h3 {
+  min-height: 27px;
+  margin: 1px 5px 11px;
+}
+.app .lane h3 small {
+  color: var(--quiet);
+  background: var(--line);
+  font-size: 11px;
+  line-height: 20px;
+}
+.app .lane .addCard {
+  margin-left: auto;
+  color: var(--quiet);
+  padding: 5px;
+  background: transparent;
+  border: 0;
+}
+.app .lane .addCard:hover {
+  color: var(--ink);
+  background: var(--line);
+}
+.app .board .card {
+  background: var(--bg);
+  padding: 15px 16px;
+  border: 0;
+  box-shadow:
+    0 1px 2px #24164c12,
+    0 3px 10px #24164c06;
+}
+.app .board .card strong {
+  margin: 9px 0 18px;
+  letter-spacing: -0.016em;
+  font-weight: 640;
+}
+.app .card .cardLabels {
+  display: flex;
+  justify-content: start;
+  gap: 6px;
+  margin: -6px 0 15px;
+}
+.app .cardLabels span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 6px;
+  background: var(--sel);
+  color: var(--green);
+  border-radius: 5px;
+}
+.app .cardTop small,
+.app .card > div:last-child {
+  font-size: 12px;
+  font-weight: 520;
+  color: var(--quiet);
+}
+.app .tag {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+}
+.app .Low {
+  background: var(--sel);
+  color: var(--green);
+}
+.app .priorityBars {
+  width: 11px;
+  height: 10px;
+  background: currentColor;
+  clip-path: polygon(
+    0 100%,
+    0 65%,
+    22% 65%,
+    22% 100%,
+    39% 100%,
+    39% 33%,
+    61% 33%,
+    61% 100%,
+    78% 100%,
+    78% 0,
+    100% 0,
+    100% 100%
+  );
+}
+.Medium .priorityBars {
+  background: linear-gradient(to right, currentColor 65%, #99845355 65%);
+}
+.Low .priorityBars {
+  background: linear-gradient(to right, currentColor 30%, #db628060 30%);
+}
+.app .d1 {
+  background: linear-gradient(to right, #dc931d 50%, transparent 50%);
+  border-color: #dc931d;
+}
+.app .d3 {
+  border-color: var(--green);
+}
+.app .d2 {
+  border: 0;
+  background: #168164;
+  position: relative;
+}
+.app .d2:after {
+  position: absolute;
+  content: "";
+  width: 55%;
+  height: 34%;
+  border: solid white;
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(-45deg);
+  top: 26%;
+  left: 23%;
+}
+.app .board .card:hover,
+.app .board .card[data-moved] {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.app .card .avatar {
+  font-size: 11px;
+}
+.app .shade {
+  background: #130e1257;
+}
+.app .taskPanel {
+  box-shadow: -12px 0 40px #12102b1c;
+}
+.app .panelHead {
+  height: 60px;
+}
+.app .panelHead > svg:first-child {
+  color: var(--green);
+}
+.app .panelHead button:not(:last-child) {
+  background: var(--sel);
+  border-color: transparent;
+  color: var(--green);
+  padding-inline: 12px;
+}
+.app .taskRead h2:first-child {
+  font-size: 28px;
+  line-height: 1.22;
+  letter-spacing: -0.035em;
+  margin-top: 28px;
+}
+.app .taskRead p {
+  font-size: 15px;
+  line-height: 1.65;
+}
+.app .properties {
+  border-radius: 12px;
+  background: var(--soft);
+  gap: 16px;
+  padding: 18px 20px;
+}
+.app .properties select {
+  border: 0;
+  background: var(--sel);
+  color: var(--green);
+}
+.app .taskPanel h3 {
+  margin-top: 26px;
+}
+.app .taskPanel h3 svg,
+.app .settingTabs .active {
+  color: var(--green);
+}
+.app .toast {
+  background: #301b24;
+  color: #fff;
+}
+.app .settingPanel {
+  border-radius: 14px;
+}
+.app .quick[open] {
+  border-radius: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app .onboarding button > svg:last-child,
+  .app .horizon button svg:last-child {
+    transition: transform 0.18s var(--settle);
+  }
+  .app .onboarding button:hover > svg:last-child,
+  .app .horizon button:hover svg:last-child {
+    transform: translateX(4px);
+  }
+  .app .board .card {
+    transition:
+      transform 0.16s var(--settle),
+      box-shadow 0.16s;
+  }
+  .app .board .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 12px #24164c11;
+  }
+  .entryBody {
+    animation: arrive 0.34s var(--settle);
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0.55;
+      transform: translateY(8px);
+    }
+  }
+}
+@media (max-width: 1100px) {
+  .startGrid {
+    gap: 24px;
+  }
+  .app .board {
+    gap: 10px;
+  }
+  .app .board .lane {
+    padding: 8px;
+  }
+  .app .board .card {
+    padding: 13px;
+  }
+  .entryLeft {
+    padding-inline: 32px;
+  }
+  .entryBody h1 {
+    font-size: 40px;
+  }
+  .app .horizon > div:first-child {
+    padding: 28px;
+  }
+  .app .horizon h1 {
+    font-size: 34px;
+  }
+}
+@media (max-width: 900px) {
+  .app aside {
+    top: 57px;
+  }
+  .app aside :is(button, .routeLink) {
+    min-height: 44px;
+  }
+  .app article {
+    padding-top: 17px;
+  }
+  .app header {
+    padding: 0 12px;
+  }
+  .app .board .lane {
+    padding: 12px;
+  }
+  .app .board .card {
+    padding: 15px;
+  }
+}
+@media (max-width: 760px) {
+  .entrance {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entrance > .valley {
+    height: clamp(116px, 22svh, 200px);
+    background-image: url(/vista.webp);
+    background-position: 76% 52%;
+    grid-row: 1;
+  }
+  .entryLeft {
+    padding: 26px clamp(20px, 6vw, 44px) 23px;
+    gap: 25px;
+  }
+  .entryLeft {
+    position: static;
+  }
+  .entryLeft > .brand {
+    position: absolute;
+    top: 28px;
+    left: 6vw;
+    color: white;
+    width: auto;
+    filter: none;
+    font-size: 24px;
+  }
+  .entryLeft > .brand i {
+    filter: brightness(1.55);
+  }
+  .entryBody {
+    width: min(100%, 440px);
+  }
+  .entryBody h1 {
+    font-size: 37px;
+  }
+  .entryBody > p {
+    margin: 9px 0 22px;
+    font-size: 15px;
+  }
+  .entrance form,
+  .entryFields:not([hidden]) {
+    gap: 16px;
+  }
+  .entrance .authField > span,
+  .entrance .authField > input {
+    font-size: 16px;
+  }
+  .startGrid {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 24px;
+  }
+  .app .horizon .valley {
+    background-position: 67% center;
+    opacity: 0.82;
+  }
+  .app .horizon > div:first-child {
+    padding: 23px;
+    max-width: 72%;
+  }
+  .app .horizon h1 {
+    font-size: 30px;
+  }
+  .app .horizon p {
+    font-size: 13px;
+    margin: 9px 0 16px;
+  }
+  .monthPreview {
+    padding-inline: 16px;
+  }
+  .dates {
+    gap: 6px 0;
+  }
+  .app .onboarding button {
+    padding-block: 15px;
+    gap: 12px;
+  }
+  .app .onboarding h2:first-child {
+    font-size: 21px;
+  }
+  .app .taskPanel {
+    padding-inline: 18px;
+  }
+  .app .properties {
+    padding: 14px;
+  }
+  .app .taskRead h2:first-child {
+    font-size: 24px;
+  }
+  .app .filters select {
+    min-height: 42px;
+  }
+}
+@media (max-width: 520px) {
+  .app .horizon .valley {
+    background-position: 58% center;
+  }
+  .app .horizon > div:first-child {
+    padding: 22px 18px;
+    max-width: 74%;
+  }
+  .app .horizon h1 {
+    font-size: 26px;
+  }
+  .app .horizon p {
+    font-size: 12px;
+  }
+  .app .horizon button {
+    min-height: 40px;
+  }
+  .app .horizon .valley::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      #301b24 0%,
+      #301b24a6 48%,
+      transparent 84%
+    );
+  }
+}
+@media (max-width: 360px) {
+  .entryBody h1 {
+    font-size: 32px;
+  }
+  .trust {
+    font-size: 11.5px;
+  }
+  .app .horizon h1 {
+    font-size: 23px;
+  }
+  .app .horizon > div:first-child {
+    max-width: 80%;
+  }
+}

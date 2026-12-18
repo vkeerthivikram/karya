@@ -1,24 +1,3 @@
-:root {
-  --quiet: #596362;
-  --line: #e4e7e6;
-  --soft: #f7f8f8;
-  --sel: #e5f1eb;
-  --green: #146348;
-  color: #202625;
-  caret-color: var(--green);
-}
-::selection {
-  background: #bcebd6;
-  color: #123d2c;
-}
-.dark {
-  --bg: #191b1e;
-  --soft: #202326;
-  --line: #33383b;
-  --sel: #233d34;
-  --green: #80dfb6;
-  --quiet: #b2baba;
-}
 input::placeholder,
 textarea::placeholder {
   color: var(--quiet);
@@ -39,18 +18,12 @@ textarea::placeholder {
 .valley {
   border-radius: 18px;
 }
-.windowDefinition {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
 .entrance > .valley {
   background-position: 50% 12%;
   align-self: center;
   width: 100%;
   height: 100%;
   max-height: 72vw;
-  clip-path: url(#valley-windows);
 }
 .registerLine {
   display: flex;
@@ -211,19 +184,8 @@ textarea::placeholder {
   cursor: not-allowed;
 }
 .app .primary {
-  background: #176346;
   padding: 9px 14px;
   gap: 6px;
-}
-.app .primary:hover {
-  background: #104d36;
-}
-.dark .primary {
-  background: #9be3c4;
-  color: #133827;
-}
-.dark .primary:hover {
-  background: #b1f4d7;
 }
 .app aside {
   padding: 16px 11px;

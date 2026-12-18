@@ -453,14 +453,17 @@ def state(
         )
         .all()
     )
+    event_scope = Event.project.in_(ids)
+    if admin:
+        # Reviewing membership does not grant access to project work.
+        event_scope = or_(
+            event_scope,
+            Event.project.is_(None),
+            (Event.actor == u.id) & Event.action.in_(("approve accept", "approve reject")),
+        )
     ev = (
         s.query(Event)
-        .filter(
-            or_(
-                Event.project.in_(ids),
-                Event.project.is_(None) if admin else False,
-            )
-        )
+        .filter(event_scope)
         .order_by(Event.id.desc())
         .limit(200)
     )
@@ -598,7 +601,6 @@ def change(op, d, s, u, key):
                 None,
                 "Test",
                 "Reply with OK",
-                [],
             )
         }
     if op == "profile":
@@ -805,10 +807,7 @@ def change(op, d, s, u, key):
                         pid,
                         d.mode,
                         d.body,
-                        s.query(Task)
-                        .filter_by(project=pid, archived="")
-                        .order_by(Task.due)
-                        .all(),
+                        d.id,
                     )
                 }
 

@@ -1,5 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import {
+  Moon,
+  Sun,
   Eye,
   EyeOff,
   LockKeyhole,
@@ -10,6 +12,27 @@ import {
 const QRCodeSVG = lazy(() =>
   import("qrcode.react").then((module) => ({ default: module.QRCodeSVG })),
 );
+export function ThemeButton() {
+  return (
+    <button
+      type="button"
+      className="themeSwitch"
+      aria-label="Theme"
+      title="Switch light or dark mode"
+      onClick={() => {
+        const dark = document.documentElement.classList.toggle("dark");
+        try {
+          localStorage.setItem("theme", dark ? "dark" : "light");
+        } catch {
+          // Storage may be disabled. Keep the choice for this document.
+        }
+      }}
+    >
+      <Moon />
+      <Sun />
+    </button>
+  );
+}
 export function Brand() {
   return (
     <div className="brand">
@@ -23,8 +46,17 @@ export function AuthShell({ children, title, hint, step = 0 }) {
     <div className="entrance">
       <div className="entryLeft">
         <Brand />
+        <ThemeButton />
         <div className="entryBody">
-          <h1>{title}</h1>
+          <h1>
+            {title === "Welcome back" ? (
+              <>
+                Welcome <em>back</em>
+              </>
+            ) : (
+              title
+            )}
+          </h1>
           <p>{hint}</p>
           {!!step && (
             <ol className="steps" aria-label="Setup progress">
@@ -65,6 +97,13 @@ export function Field({
       <span>
         {password ? <LockKeyhole /> : <Mail />}
         <input
+          placeholder={
+            password
+              ? newPassword
+                ? "At least 12 characters"
+                : "Enter your password"
+              : "name@company.com"
+          }
           name={name}
           type={password ? (show ? "text" : "password") : "email"}
           autoComplete={

@@ -37,26 +37,33 @@ def lane(s, pid, status, total, after=None):
 
 
 def board(s, p):
-    totals = dict(
-        s.execute(
-            select(Task.status, func.count())
-            .filter_by(project=p.id, archived="")
-            .group_by(Task.status)
-        ).all()
+    # Rank only the narrow index columns. Fetch details for the first page
+    # of each stage, with totals and cursors from the same database snapshot.
+    ranked = (
+        select(
+            Task.id,
+            func.row_number().over(
+                partition_by=Task.status, order_by=(Task.rank, Task.id)
+            ).label("position"),
+            func.count().over(partition_by=Task.status).label("total"),
+        )
+        .filter_by(project=p.id, archived="")
+        .subquery()
     )
-    if max(totals.values(), default=0) <= SIZE:
-        lanes = {
-            name: {"total": totals.get(name, 0), "tasks": [], "next": None}
-            for name in stages(p)
-        }
-        for row in (
-            s.query(Task)
-            .filter_by(project=p.id, archived="")
-            .order_by(Task.rank, Task.id)
-        ):
-            lanes[row.status]["tasks"].append(task_data(row))
-        return lanes
-    return {name: lane(s, p.id, name, totals.get(name, 0)) for name in stages(p)}
+    query = (
+        select(Task, ranked.c.total)
+        .join(ranked, Task.id == ranked.c.id)
+        .where(ranked.c.position <= SIZE)
+        .order_by(Task.status, Task.rank, Task.id)
+    )
+    lanes = {name: {"total": 0, "tasks": [], "next": None} for name in stages(p)}
+    for row, total in s.execute(query):
+        page = lanes[row.status]
+        page["total"] = total
+        page["tasks"].append(task_data(row))
+        if total > SIZE and len(page["tasks"]) == SIZE:
+            page["next"] = f"{row.rank}.{row.id}"
+    return lanes
 
 
 def compact_page(s, ids, after):

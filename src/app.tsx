@@ -35,7 +35,6 @@ import {
   Sparkles,
   Settings,
   Folder,
-  Moon,
   Plus,
   Columns3,
   List,
@@ -45,7 +44,6 @@ import {
   X,
   Users,
   LogOut,
-  Sun,
   CalendarDays,
 } from "lucide-react";
 import { LocalLogin } from "./LocalLogin";
@@ -66,8 +64,10 @@ const Timeline = loadView("Timeline"),
 import "./entrance.css";
 import "./workspace.css";
 import "./interior.css";
+import "./rose.css";
+import { MonthPreview } from "./MonthPreview";
 import { QuickOpen } from "./QuickOpen";
-import { Brand, AuthShell } from "./AuthShell";
+import { Brand, AuthShell, ThemeButton } from "./AuthShell";
 const stages = ["To do", "In progress", "Done"],
   priorities = ["High", "Medium", "Low"];
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -295,7 +295,12 @@ function DeadlineWeek({ tasks, selected, select }) {
     </div>
   );
 }
-let tag = (t) => <span className={"tag " + t.priority}>{t.priority}</span>;
+let tag = (t) => (
+  <span className={"tag " + t.priority}>
+    <span aria-hidden="true" className="priorityBars" />
+    {t.priority}
+  </span>
+);
 const BoardCard = React.memo(function BoardCard({
   t,
   childTasks,
@@ -335,6 +340,18 @@ const BoardCard = React.memo(function BoardCard({
         {tag(t)}
       </div>
       <strong>{t.title}</strong>
+      {t.details?.labels && (
+        <div className="cardLabels">
+          {t.details.labels
+            .split(",")
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((label, i) => (
+              <span key={i}>{label}</span>
+            ))}
+        </div>
+      )}
       {(childTotal || childTasks) && (
         <div className="childProgress">
           <GitBranch />
@@ -391,8 +408,7 @@ function App({ initial }) {
     [busy, B] = use(false),
     [answer, A] = use(""),
     [mode, M] = use("Plan"),
-    [contextTask, chooseTask] = use(0),
-    [dark, F] = use(localStorage.theme === "dark");
+    [contextTask, chooseTask] = use(0);
   const directory = React.useMemo(
     () => new Map<number, string>((s?.users ?? []).map((u) => [u.id, u.name])),
     [s],
@@ -453,6 +469,7 @@ function App({ initial }) {
       : task);
   const saving = React.useRef(false);
   const attempt = React.useRef<{ payload: string; key: string } | null>(null);
+  const assistantView = React.useRef(0);
   const epoch = React.useRef(0);
   useEffect(() => {
     if (!s?.scope || s.scope === scope || busy) return;
@@ -532,6 +549,7 @@ function App({ initial }) {
     E("");
   }, [loc.pathname]);
   useEffect(() => {
+    assistantView.current++;
     chooseTask(0);
     A("");
     window.scrollTo(0, 0);
@@ -605,18 +623,18 @@ function App({ initial }) {
         ),
       });
     try {
+      const view = assistantView.current;
       const result = await api<Result>(path, body, true, attempt.current.key);
       committed = true;
       attempt.current = null;
-      if (op === "test-provider") {
-        E("Provider check succeeded");
+      if (op === "test-provider" || op === "ai") {
+        if (op === "test-provider") E("Provider check succeeded");
+        else if (view === assistantView.current) A(result.answer);
+        // Usage is counted by the server, including requests from other users.
+        if (s.settings) await refresh();
         return;
       }
       if (op === "settings") E("Settings saved");
-      if (op === "ai") {
-        A(result.answer);
-        return;
-      }
       if (close) T(null);
       if (op === "project") setProjectForm(false);
       if (
@@ -822,7 +840,7 @@ function App({ initial }) {
     s.projects.some((p) => p.id === task?.project && p.details.archived)
   )
     return (
-      <div className={dark ? "dark app" : "app"}>
+      <div className="app">
         <RouteError code={error || 404} />
       </div>
     );
@@ -856,7 +874,8 @@ function App({ initial }) {
     s.members.filter((m) => m.active && m.project === id).map((m) => m.user),
   );
   const members = s.users.filter((u) => memberIds.has(u.id));
-  const user = (i) => directory.get(Number(i)) || "Former member";
+  const user = (i, fallback = "Former member") =>
+    directory.get(Number(i)) || fallback;
   const avatar = (i) => person(i, user(i));
   let tabs: any[] = [
     ["Board", Columns3],
@@ -914,6 +933,19 @@ function App({ initial }) {
     dashboard && day
       ? baseTasks.filter((t) => dayKey(t.due) === day && t.status !== "Done")
       : baseTasks;
+  const selectedContext = contextTask
+    ? tasks.find((x) => x.id === contextTask)
+    : null;
+  const canEditContext =
+    selectedContext && (manager || selectedContext.creator === me.id);
+  const canApplyPlan =
+    !contextTask ||
+    (canEditContext &&
+      !selectedContext.parent &&
+      selectedContext.status !== "Done");
+  const citedIds = new Set(
+    Array.from(answer.matchAll(/#(\d+)\b/g), (match) => Number(match[1])),
+  );
   const listPage = Math.min(
     Math.max(1, Math.floor(Number(params.get("page"))) || 1),
     Math.max(1, Math.ceil(tasks.length / 50)),
@@ -1007,6 +1039,11 @@ function App({ initial }) {
     );
   }
   let opts = (a) => a.map((x) => <option key={x}>{x}</option>);
+  const membershipLabels = new Map([
+    ["request", "Membership change requested"],
+    ["approve accept", "Membership change approved"],
+    ["approve reject", "Membership change rejected"],
+  ]);
   let events = (es) =>
     es.map((e) => (
       <div className="row" key={e.id}>
@@ -1017,11 +1054,15 @@ function App({ initial }) {
               {e.action} · K-{e.task}
             </Link>
           ) : (
-            e.action
+            (membershipLabels.get(e.action) ?? e.action)
           )}
         </strong>
-        {e.actor && user(e.actor)} {e.recipient && " → " + user(e.recipient)}{" "}
-        {e.state}
+        {e.actor &&
+          user(
+            e.actor,
+            e.action.startsWith("approve ") ? "Administrator" : undefined,
+          )}{" "}
+        {e.recipient && " → " + user(e.recipient)} {e.state}
       </div>
     ));
   let t =
@@ -1090,7 +1131,7 @@ function App({ initial }) {
   };
 
   return (
-    <div className={dark ? "dark app" : "app"}>
+    <div className="app">
       {quick && (
         <QuickOpen
           pages={pages}
@@ -1116,6 +1157,7 @@ function App({ initial }) {
           Quick open
           <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </button>
+        <div className="navTitle">Workspace</div>
         {pages.map(([x, I]) => (
           <Link
             to={pathFor(x, id)}
@@ -1232,15 +1274,7 @@ function App({ initial }) {
               <Bookmark fill={saved.includes(here) ? "currentColor" : "none"} />
             </button>
           )}
-          <button
-            aria-label="Theme"
-            onClick={() => {
-              localStorage.theme = dark ? "light" : "dark";
-              F(!dark);
-            }}
-          >
-            {dark ? <Sun /> : <Moon />}
-          </button>
+          <ThemeButton />
           {avatar(me.id)}
           <button aria-label="Sign out" onClick={logout}>
             <LogOut />
@@ -1255,7 +1289,10 @@ function App({ initial }) {
                     <h1>
                       {startScreen ? "Welcome to Karya" : "Welcome, " + me.name}
                     </h1>
-                    <p>{todayLabel}</p>
+                    <p>
+                      <CalendarDays />
+                      {todayLabel}
+                    </p>
                     {startScreen ? (
                       admin ? (
                         <button
@@ -1299,66 +1336,69 @@ function App({ initial }) {
                   <div className="valley" aria-hidden="true" />
                 </div>
                 {startScreen ? (
-                  <div className="onboarding">
-                    <h2>
-                      {admin
-                        ? "Set up your workspace"
-                        : me.role === "manager"
-                          ? "Your first project"
-                          : "Waiting for a project"}
-                    </h2>
-                    {admin ? (
-                      <>
+                  <div className="startGrid">
+                    <div className="onboarding">
+                      <h2>
+                        {admin
+                          ? "Set up your workspace"
+                          : me.role === "manager"
+                            ? "Your first project"
+                            : "Waiting for a project"}
+                      </h2>
+                      {admin ? (
+                        <>
+                          <p>
+                            Employees can register from the sign-in page.
+                            Approve each account before adding it to a project.
+                          </p>
+                          {[
+                            [
+                              Users,
+                              "Approvals",
+                              "Review access",
+                              pending
+                                ? countLabel(pending, "pending request")
+                                : "No pending requests",
+                            ],
+                            [
+                              Folder,
+                              "Ownership",
+                              "Project ownership",
+                              countLabel(s.oversight.length, "project"),
+                            ],
+                            [
+                              Bell,
+                              "Reminders & AI",
+                              "Reminders and AI",
+                              s.settings.connected
+                                ? "AI provider connected"
+                                : "Set reminder intervals and connect a provider",
+                            ],
+                          ].map(([Icon, key, title, description]: any) => (
+                            <button
+                              key={key}
+                              onClick={() => {
+                                navigate(panels[key]);
+                              }}
+                            >
+                              <Icon />
+                              <span>
+                                <b>{title}</b>
+                                <small>{description}</small>
+                              </span>
+                              <ChevronRight />
+                            </button>
+                          ))}
+                        </>
+                      ) : (
                         <p>
-                          Employees can register from the sign-in page. Approve
-                          each account before adding it to a project.
+                          {me.role === "manager"
+                            ? "Create a project, request members and assign your first task."
+                            : "Your projects appear here once an administrator approves your membership."}
                         </p>
-                        {[
-                          [
-                            Users,
-                            "Approvals",
-                            "Review access",
-                            pending
-                              ? countLabel(pending, "pending request")
-                              : "No pending requests",
-                          ],
-                          [
-                            Folder,
-                            "Ownership",
-                            "Project ownership",
-                            countLabel(s.oversight.length, "project"),
-                          ],
-                          [
-                            Bell,
-                            "Reminders & AI",
-                            "Reminders and AI",
-                            s.settings.connected
-                              ? "AI provider connected"
-                              : "Set reminder intervals and connect a provider",
-                          ],
-                        ].map(([Icon, key, title, description]: any) => (
-                          <button
-                            key={key}
-                            onClick={() => {
-                              navigate(panels[key]);
-                            }}
-                          >
-                            <Icon />
-                            <span>
-                              <b>{title}</b>
-                              <small>{description}</small>
-                            </span>
-                            <ChevronRight />
-                          </button>
-                        ))}
-                      </>
-                    ) : (
-                      <p>
-                        {me.role === "manager"
-                          ? "Create a project, request members and assign your first task."
-                          : "Your projects appear here once an administrator approves your membership."}
-                      </p>
-                    )}
+                      )}
+                    </div>
+                    <MonthPreview />
                   </div>
                 ) : (
                   <>
@@ -1589,7 +1629,7 @@ function App({ initial }) {
                   custom.length
                     ? {
                         gridTemplateColumns:
-                          "repeat(" + workflow.length + ",minmax(260px,1fr))",
+                          "repeat(" + workflow.length + ",minmax(232px,1fr))",
                         overflowX: "auto",
                       }
                     : {}
@@ -1602,6 +1642,7 @@ function App({ initial }) {
                       key={x}
                       className="lane"
                       data-stage={i}
+                      data-status={x}
                       data-target={targetLane === x || undefined}
                       onDragOver={(e) => {
                         const task = dragging.current;
@@ -1644,9 +1685,22 @@ function App({ initial }) {
                       }}
                     >
                       <h3>
-                        <em className={"dot d" + i} />
+                        <em
+                          className={
+                            "dot d" + (x === "Done" ? 2 : i > 1 ? 3 : i)
+                          }
+                        />
                         {x}
                         <small>{laneCounts?.[x]?.total ?? ts.length}</small>
+                        {i === 0 && ts.length > 0 && (
+                          <button
+                            className="addCard"
+                            aria-label="Add to To do"
+                            onClick={() => create()}
+                          >
+                            <Plus />
+                          </button>
+                        )}
                       </h3>
                       <LaneCards
                         items={ts}
@@ -1662,8 +1716,10 @@ function App({ initial }) {
                             </button>
                           ) : i === 1 ? (
                             "No work in progress"
-                          ) : (
+                          ) : x === "Done" ? (
                             "No completed tasks"
+                          ) : (
+                            "No tasks in " + x
                           )}
                         </div>
                       )}
@@ -1792,9 +1848,8 @@ function App({ initial }) {
                   act("ai", {
                     project: id,
                     mode,
-                    body:
-                      (contextTask ? "For task #" + contextTask + " " : "") +
-                      values(e).body,
+                    id: contextTask,
+                    body: values(e).body,
                   });
                 }}
               >
@@ -1805,6 +1860,7 @@ function App({ initial }) {
                 </p>
 
                 <select
+                  disabled={busy}
                   aria-label="AI action"
                   value={mode}
                   onChange={(e) => {
@@ -1827,6 +1883,7 @@ function App({ initial }) {
                   ])}
                 </select>
                 <select
+                  disabled={busy}
                   aria-label="Task context"
                   value={contextTask}
                   onChange={(e) => {
@@ -1854,7 +1911,22 @@ function App({ initial }) {
                 <button className="primary" disabled={busy}>
                   Generate
                 </button>
-                <p>{answer}</p>
+                <p className="whitespace-pre-wrap">{answer}</p>
+                {answer && mode === "Plan" && !canApplyPlan && (
+                  <small>
+                    Only the task creator or project manager can add these
+                    subtasks.
+                  </small>
+                )}
+                {answer &&
+                  mode === "Draft" &&
+                  selectedContext &&
+                  !canEditContext && (
+                    <small>
+                      Only the task creator or project manager can send this
+                      reminder.
+                    </small>
+                  )}
                 {mode === "Assign" &&
                   members.map((v) => (
                     <small key={v.id}>
@@ -1867,15 +1939,16 @@ function App({ initial }) {
                       open
                     </small>
                   ))}
-                {mode === "Draft" && answer && contextTask > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => T(tasks.find((x) => x.id === contextTask))}
-                  >
-                    Review reminder
-                  </button>
-                )}
+                {mode === "Draft" &&
+                  answer &&
+                  canEditContext &&
+                  selectedContext.status !== "Done" && (
+                    <button type="button" onClick={() => T(selectedContext)}>
+                      Review reminder
+                    </button>
+                  )}
                 {mode === "Plan" &&
+                  canApplyPlan &&
                   answer
                     .split("\n")
                     .filter(Boolean)
@@ -1891,7 +1964,7 @@ function App({ initial }) {
                       </button>
                     ))}
                 {tasks
-                  .filter((t) => answer.includes("#" + t.id))
+                  .filter((t) => citedIds.has(t.id))
                   .map((t) => (
                     <button type="button" key={t.id} onClick={() => T(t)}>
                       #{t.id} {t.title}
@@ -1899,12 +1972,15 @@ function App({ initial }) {
                   ))}
               </form>
             )}
-            {page === "AI assistant" && mode === "Plan" && answer && (
-              <Plan
-                key={answer}
-                {...{ answer, act, busy, members, contextTask }}
-              />
-            )}
+            {page === "AI assistant" &&
+              mode === "Plan" &&
+              answer &&
+              canApplyPlan && (
+                <Plan
+                  key={answer}
+                  {...{ answer, act, busy, members, contextTask }}
+                />
+              )}
             {page === "Settings" && (
               <React.Suspense fallback={<p role="status">Loading settings…</p>}>
                 <WorkspaceSettings

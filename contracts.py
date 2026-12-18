@@ -126,7 +126,7 @@ COMMANDS = {
     "settings": "project before repeat escalate cooldown model key provider limit",
     "profile": "project title* action* limit",
     "read": "project id*",
-    "ai": "project* body mode*",
+    "ai": "project* body mode* id",
     "test-provider": "project",
 }
 

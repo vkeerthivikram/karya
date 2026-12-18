@@ -741,6 +741,11 @@ export interface components {
             body: string;
             /** Mode */
             mode: string;
+            /**
+             * Id
+             * @default 0
+             */
+            id: number;
         };
         /** Answer */
         Answer: {

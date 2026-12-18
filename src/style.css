@@ -4,23 +4,6 @@
     15px Inter,
     Arial,
     sans-serif;
-  color: #161b24;
-  --bg: white;
-  --line: #dee2e7;
-  --quiet: #586170;
-  --soft: #f4f5f7;
-  --green: #087535;
-  --sel: #dbf1e4;
-}
-.dark {
-  --bg: #16191f;
-  --line: #343b46;
-  --soft: #1f242c;
-  --quiet: #abb4c2;
-  --sel: #164632;
-  --green: #45ce87;
-  color: #edf3f8;
-  color-scheme: dark;
 }
 .app {
   background: var(--bg);
@@ -389,7 +372,7 @@ nav .active svg {
   overflow-wrap: anywhere;
 }
 progress {
-  accent-color: #15955c;
+  accent-color: var(--accent);
   width: 100%;
 }
 .shade {

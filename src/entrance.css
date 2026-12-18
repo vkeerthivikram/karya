@@ -2,10 +2,6 @@
 @import "@fontsource-variable/fraunces";
 :root {
   font-family: "DM Sans Variable", sans-serif;
-  --green: #11573f;
-  --sel: #deefe4;
-  --soft: #f5f7f3;
-  --line: #e1e6df;
 }
 .entrance {
   display: grid;
@@ -26,7 +22,7 @@
 }
 .valley {
   border-radius: 26px;
-  background: url(/valley.webp) 54% 46% / cover no-repeat;
+  background: url(/dusk.webp) 54% 46% / cover no-repeat;
 }
 .brand {
   display: flex;
@@ -171,7 +167,7 @@
 }
 .entrance [role="alert"] {
   margin: 0;
-  color: #a43421;
+  color: light-dark(#a43421, #ffab9e);
 }
 .factor {
   display: grid;
@@ -270,7 +266,7 @@
     gap: 12px;
   }
   .valley {
-    background-image: url(/valley-small.webp);
+    background-image: url(/vista.webp);
   }
   .entrance > .valley {
     grid-row: 1;
