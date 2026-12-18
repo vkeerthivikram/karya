@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="preload"
+      as="image"
+      href="/valley-small.webp"
+      media="(max-width: 760px)"
+    />
+    <link
+      rel="preload"
+      as="image"
+      href="/valley.webp"
+      media="(width > 760px)"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2"
+    />
+    <title>Karya · Workspace</title>
+  </head>
+  <body>
+    <svg
+      class="windowDefinition"
+      aria-hidden="true"
+      width="0"
+      height="0"
+      focusable="false"
+    >
+      <defs>
+        <clipPath id="valley-windows" clipPathUnits="objectBoundingBox">
+          <rect x="0" y=".15" width=".257" height=".76" rx=".1285" ry=".11" />
+          <rect x=".277" y="0" width=".446" height="1" rx=".223" ry=".19" />
+          <rect
+            x=".743"
+            y=".09"
+            width=".257"
+            height=".76"
+            rx=".1285"
+            ry=".11"
+          />
+        </clipPath>
+      </defs>
+    </svg>
+    <div id="root">
+      <div class="entrance" aria-busy="true" aria-label="Opening Karya">
+        <div class="entryLeft">
+          <div class="brand"><i aria-hidden="true"></i>Karya</div>
+        </div>
+        <div class="valley" aria-hidden="true"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/app.tsx"></script>
+  </body>
+</html>

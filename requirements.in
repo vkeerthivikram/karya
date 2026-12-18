@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+sqlalchemy
+alembic
+psycopg[binary]
+firebase-admin
+google-cloud-secret-manager
+google-cloud-tasks
+httpx
+standardwebhooks
+opentelemetry-sdk
+opentelemetry-instrumentation-sqlalchemy
+opentelemetry-exporter-otlp-proto-http

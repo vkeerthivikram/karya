@@ -1,0 +1,942 @@
+/* The shell uses the login paper, pine ink and the same cached print. */
+.app {
+  --paper: #f9f9f5;
+  --ink: #153e32;
+  --mist: #eef4ef;
+  --sand: #fbf3e4;
+  --track: #e5ebe6;
+  --wash: #fff7e7;
+  --warm: #865518;
+  --quiet: #5a6863;
+  --line: #e3e8e4;
+  --soft: #f5f7f5;
+  --sel: #dfefe5;
+  --green: #135c45;
+  color: #1a302b;
+  font-variant-numeric: tabular-nums;
+}
+.app.dark {
+  --paper: #171f1f;
+  --bg: #111918;
+  --ink: #ecf7ee;
+  --soft: #1c2725;
+  --mist: #19352d;
+  --sand: #332b1f;
+  --track: #344340;
+  --wash: #1d2925;
+  --warm: #f5c87b;
+  --green: #91debc;
+  --sel: #204b3b;
+  --quiet: #adbdb7;
+  --line: #30403b;
+  color: #ecf4ef;
+}
+.app aside {
+  background: var(--paper);
+  padding: 18px 13px;
+}
+.app aside .brand {
+  font-size: 26px;
+  margin: 4px 10px 25px;
+}
+.app aside :is(button, .routeLink) {
+  min-height: 37px;
+  margin-block: 2px;
+  font-weight: 530;
+}
+.app aside .sel {
+  font-weight: 680;
+}
+.app aside .find {
+  box-shadow: 0 2px 3px #142c2110;
+}
+.app aside footer {
+  font-weight: 620;
+  padding-inline: 9px;
+}
+.app aside footer small {
+  font-weight: 450;
+  font-size: 12px;
+}
+.app header {
+  background: var(--bg);
+  color: var(--ink);
+}
+.app header .crumb {
+  width: 14px;
+  color: var(--quiet);
+}
+.app header button {
+  color: var(--quiet);
+}
+.app article {
+  max-width: 1500px;
+  padding: 26px clamp(22px, 2.4vw, 40px) 56px;
+}
+.app h1,
+.app h2,
+.app h3 {
+  color: var(--ink);
+}
+.app article > section:first-child h1 {
+  font-size: 27px;
+}
+.app .horizon {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  margin: 0;
+  border: none;
+  border-radius: 18px;
+  background: var(--wash);
+}
+.app .horizon .valley {
+  display: block;
+  position: absolute;
+  inset: 0 0 0 33%;
+  z-index: -1;
+  background-position: 50% 12%;
+  border-radius: 0;
+  mask-image: linear-gradient(90deg, transparent, #000 47%);
+}
+.dark .horizon .valley {
+  opacity: 0.76;
+}
+.app .horizon > div:first-child {
+  padding: 30px 34px;
+  max-width: 58%;
+}
+.horizon h1 {
+  font:
+    520 38px/1.1 "Fraunces Variable",
+    Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.horizon p {
+  margin: 7px 0 18px;
+  font-size: 14px;
+  color: var(--quiet);
+}
+.horizon .primary b {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #ffffff26;
+}
+.horizon button svg:last-child {
+  margin-left: 6px;
+}
+.app .onboarding {
+  max-width: 780px;
+  margin: 36px auto;
+}
+.app .onboarding h2:first-child {
+  font-size: 22px;
+  margin: 0 0 6px;
+}
+.onboarding p {
+  color: var(--quiet);
+  max-width: 65ch;
+  margin: 0 0 24px;
+}
+.app .onboarding button {
+  width: 100%;
+  padding: 18px 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  gap: 16px;
+}
+.onboarding button > span {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.onboarding b {
+  font-size: 15px;
+}
+.onboarding small {
+  font-size: 13px;
+}
+.app .onboarding button svg:first-child {
+  width: 39px;
+  height: 39px;
+  padding: 10px;
+  background: var(--mist);
+  color: var(--green);
+  border-radius: 12px;
+}
+.app .onboarding button:nth-of-type(2) svg:first-child {
+  background: var(--sand);
+  color: var(--warm);
+}
+.app .onboarding button svg:last-child {
+  color: var(--quiet);
+}
+.weekTitle {
+  margin: 18px 0 10px;
+}
+.weekTitle h2 {
+  margin: 0;
+}
+.app .weekTitle button {
+  border: 0;
+  font-size: 13px;
+  color: var(--green);
+  gap: 6px;
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+.app .week button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  align-items: center;
+  text-align: left;
+  padding: 10px 13px;
+  border-radius: 12px;
+}
+.week span,
+.week small {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.week b {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+  grid-column: 1;
+  grid-row: 2;
+}
+.week small {
+  grid-column: 2;
+  grid-row: 2;
+}
+.app .week button:first-child {
+  background: var(--mist);
+  border-color: transparent;
+  color: var(--green);
+}
+.app .week button:hover {
+  border-color: var(--green);
+}
+.app .week button[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--bg);
+}
+.week button[aria-pressed="true"] :is(span, small) {
+  color: inherit;
+}
+.app .deadlineHeading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 22px 0 8px;
+}
+.app .deadlineHeading.late svg {
+  color: #cc5841;
+}
+.app .summaryLine {
+  border: 0;
+  margin-top: 4px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.app .taskRow {
+  padding-block: 12px;
+}
+.taskRow strong {
+  font-weight: 560;
+}
+.app .taskRow:hover {
+  background: var(--soft);
+}
+.app .noTasks {
+  font-size: 14px;
+  margin: 10px 0;
+  color: var(--quiet);
+}
+.app .projectHeading {
+  gap: 14px;
+  align-items: flex-start;
+}
+.projectHeading > div {
+  min-width: 0;
+  flex: 1;
+}
+.projectHeading > .primary {
+  flex: none;
+}
+.projectStats,
+.faces,
+.cardTop,
+.childProgress {
+  display: flex;
+  align-items: center;
+}
+.projectStats {
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--quiet);
+  font-size: 13px;
+  margin-top: 10px;
+}
+.app .faces .avatar {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--bg);
+}
+.faces .avatar + .avatar {
+  margin-left: -7px;
+}
+.miniTrack {
+  width: 86px;
+  margin-left: 6px;
+  display: flex;
+}
+.app progress {
+  appearance: none;
+  border: 0;
+  border-radius: 8px;
+  height: 6px;
+  background: var(--track);
+  overflow: hidden;
+}
+.app progress::-webkit-progress-bar {
+  background: var(--track);
+}
+.app progress::-webkit-progress-value {
+  background: #239468;
+  border-radius: 6px;
+}
+.app progress::-moz-progress-bar {
+  background: #239468;
+}
+.app nav {
+  gap: 22px;
+}
+.app nav .active {
+  color: var(--green);
+}
+.app .filters {
+  margin: 18px 0;
+  align-items: stretch;
+}
+.app .filters label {
+  background: var(--soft);
+  border-color: transparent;
+}
+.app .filters input {
+  background: transparent;
+  color: var(--ink);
+}
+.app .filters select {
+  max-width: 200px;
+}
+.app .board {
+  gap: 16px;
+  align-items: start;
+}
+.app .lane {
+  padding: 11px;
+  background: var(--soft);
+  min-height: 205px;
+  border-radius: 15px;
+}
+.app .lane[data-stage="1"] {
+  background: var(--sand);
+}
+.app .lane[data-stage="2"] {
+  background: var(--mist);
+}
+.app .lane[data-target] {
+  background: var(--sel);
+}
+.app .lane h3 {
+  margin: 4px 4px 15px;
+  gap: 8px;
+  font-weight: 650;
+}
+.app .lane h3 small {
+  min-width: 21px;
+  text-align: center;
+  font-size: 12px;
+  background: var(--bg);
+  border-radius: 6px;
+  font-weight: 600;
+}
+.app .lane .dot {
+  width: 13px;
+  height: 13px;
+}
+.app .laneEmpty {
+  border-color: color-mix(in srgb, var(--quiet) 26%, transparent);
+  font-size: 13px;
+  min-height: 135px;
+}
+.app .laneEmpty button {
+  color: var(--green);
+}
+.app .card {
+  padding: 14px;
+  margin-bottom: 10px;
+  border-color: transparent;
+  box-shadow:
+    0 1px 3px #10291c15,
+    0 3px 10px #10291c06;
+}
+.app .card:last-child {
+  margin-bottom: 0;
+}
+.app .card:hover,
+.app .card[data-moved] {
+  border-color: var(--green);
+}
+.app .card strong {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 610;
+  margin: 10px 0 17px;
+}
+.app .cardTop {
+  justify-content: space-between;
+}
+.app .cardTop small {
+  font-size: 12px;
+  margin: 0;
+  font-weight: 550;
+}
+.app .tag {
+  font-size: 11px;
+  font-weight: 620;
+  padding: 3px 7px;
+}
+.app .Medium {
+  background: var(--sand);
+  color: var(--warm);
+}
+.app .Low {
+  background: var(--mist);
+  color: var(--green);
+}
+.dark .High {
+  color: #ffb9ae;
+  background: #502f2d;
+}
+.app .card .childProgress {
+  margin-bottom: 14px;
+  flex-wrap: nowrap;
+}
+.childProgress progress {
+  flex: 1;
+}
+.app .card:not([draggable="true"]) {
+  cursor: pointer;
+}
+.app .shade {
+  background: #071d1b59;
+}
+.app .taskPanel {
+  padding: 0 28px 36px;
+  width: min(100%, 564px);
+  color: inherit;
+  overscroll-behavior: contain;
+  box-shadow: -12px 0 48px #0b231928;
+}
+.app:has(.shade) main {
+  pointer-events: none;
+}
+body:has(.shade) {
+  overflow: hidden;
+}
+.app .panelHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  height: 68px;
+  gap: 8px;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--quiet);
+}
+.panelHead span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 0;
+}
+.panelHead b {
+  white-space: nowrap;
+  margin-right: auto;
+}
+.app .panelHead button {
+  padding: 7px;
+  flex: none;
+}
+.app .panelHead button:last-child {
+  border-color: transparent;
+}
+.app .taskRead h2:first-child {
+  font-size: 26px;
+  line-height: 1.25;
+  margin: 25px 0 14px;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.035em;
+}
+.taskRead p {
+  color: var(--quiet);
+  line-height: 1.7;
+  margin-bottom: 22px;
+}
+.properties {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0;
+  padding: 17px;
+  background: var(--soft);
+  border-radius: 14px;
+}
+.properties > div,
+.properties > label {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 32% 1fr;
+  align-items: center;
+}
+.properties > * > span:first-child,
+.properties b {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.properties > * > span:first-child {
+  color: var(--quiet);
+}
+.properties > * > :last-child {
+  justify-self: start;
+  max-width: 100%;
+}
+.app .properties select {
+  font-size: 14px;
+  font-weight: 610;
+  color: var(--green);
+  padding: 6px 10px;
+}
+.app .taskPanel h3 {
+  font-size: 15px;
+  margin: 23px 0 12px;
+  gap: 8px;
+}
+.taskPanel h3 svg {
+  color: var(--quiet);
+}
+.app .taskPanel .related {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 12px 3px;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.related span {
+  text-align: left;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.related .dot {
+  flex: none;
+}
+.app .taskPanel form {
+  margin: 12px 0;
+}
+.app .taskPanel .taskEdit {
+  margin-top: 24px;
+}
+.app .taskEdit fieldset {
+  gap: 18px;
+}
+.taskEdit input[name="title"] {
+  font-weight: 620;
+  font-size: 18px;
+}
+.taskEdit label {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 65%);
+  color: var(--quiet);
+}
+.taskEdit label :is(input, select) {
+  color: var(--ink);
+}
+.taskPanel textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+.taskPanel form:not(.taskEdit) button {
+  justify-self: end;
+  color: var(--green);
+  font-weight: 600;
+}
+.history {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 25px;
+}
+.history summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.history .row {
+  font-size: 13px;
+}
+.app .calendar {
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.app .calendar > b,
+.app .calendar > div {
+  padding: 8px;
+  background: var(--bg);
+  border: 0;
+  font-size: 13px;
+}
+.app .calendar > b {
+  background: var(--soft);
+  text-align: center;
+  color: var(--quiet);
+}
+.app .calendar [data-muted] {
+  color: var(--quiet);
+  background: var(--paper);
+}
+.app .calendar [data-today] {
+  background: var(--mist);
+  font-weight: 700;
+  color: var(--green);
+}
+.app .calendar button {
+  padding: 4px;
+  margin-top: 4px;
+  text-align: left;
+}
+.app article[data-view="AI assistant"] form {
+  max-width: 800px;
+  margin: 30px auto;
+}
+.app article[data-view="AI assistant"] textarea {
+  min-height: 160px;
+}
+.app .settingPanel {
+  padding-top: 8px;
+}
+.app article[data-view="Settings"] > h2 {
+  color: var(--quiet);
+  font-size: 14px;
+  margin: 9px 0 20px;
+}
+.app .settingPanel .row {
+  padding-block: 14px;
+}
+@media (max-width: 1220px) {
+  .app .week button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 8px 4px;
+  }
+  .week b {
+    line-height: 1.2;
+  }
+  .app .lane {
+    padding: 8px;
+  }
+  .app .card {
+    padding: 12px;
+  }
+}
+@media (max-width: 900px) {
+  .app article {
+    padding: 18px;
+  }
+  .app aside :is(button, .routeLink) {
+    min-height: 43px;
+  }
+  .app .horizon > div:first-child {
+    padding: 24px;
+    max-width: 64%;
+  }
+  .horizon h1 {
+    font-size: 32px;
+  }
+  .app .filters select {
+    max-width: none;
+  }
+  .app .board {
+    grid-template-columns: 1fr;
+  }
+  .app .lane {
+    min-height: auto;
+  }
+  .app nav {
+    gap: 14px;
+  }
+  .app .panelHead button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 660px) {
+  .app article {
+    padding: 15px 13px 40px;
+  }
+  .app .horizon {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .app .horizon .valley {
+    position: static;
+    height: 106px;
+    mask-image: none;
+    background-position: 50% 13%;
+  }
+  .app .horizon > div:first-child {
+    padding: 18px;
+    max-width: 100%;
+  }
+  .horizon h1 {
+    font-size: 28px;
+  }
+  .horizon p {
+    font-size: 13px;
+    margin: 6px 0 12px;
+  }
+  .app .week {
+    gap: 3px;
+  }
+  .app .week button {
+    border-radius: 8px;
+    padding: 8px 0;
+  }
+  .week small,
+  .week span {
+    font-size: 10px;
+  }
+  .week b {
+    font-size: 18px;
+  }
+  .app .weekTitle button {
+    padding: 8px 0;
+  }
+  .app .weekTitle button svg:last-child {
+    display: none;
+  }
+  .app .taskPanel {
+    padding: 0 16px 32px;
+  }
+  .properties {
+    padding: 14px 10px;
+  }
+  .properties > div,
+  .properties > label {
+    grid-template-columns: 33% 1fr;
+    gap: 6px;
+  }
+  .properties > * > span:first-child {
+    gap: 5px;
+  }
+  .app .properties b {
+    font-size: 12px;
+  }
+  .app .panelHead {
+    height: 58px;
+    gap: 5px;
+  }
+  .app .calendar > div,
+  .app .calendar > b {
+    padding: 3px;
+    font-size: 11px;
+  }
+  .app .calendar button {
+    padding: 2px;
+  }
+  .app .projectHeading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .projectStats {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .projectStats .miniTrack {
+    display: none;
+  }
+  .projectStats .faces {
+    display: none;
+  }
+  .app nav {
+    gap: 9px;
+  }
+  .app .onboarding {
+    margin-top: 24px;
+  }
+  .app .onboarding button {
+    padding: 14px 0;
+    gap: 11px;
+  }
+  .app .taskEdit label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .app .taskPanel input,
+  .app .taskPanel select,
+  .app .taskPanel textarea {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+.app .projectHeading .projectArt {
+  flex: 0 0 72px;
+  height: 68px;
+  clip-path: url(#valley-windows);
+  background-position: 50% 27%;
+}
+.projectStats > span:last-child {
+  white-space: nowrap;
+}
+.app .horizon .valley {
+  background-position: 50% 19%;
+}
+.app .cardTop small {
+  margin-left: 0;
+}
+@media (max-width: 900px) {
+  .app header .crumb {
+    display: none;
+  }
+}
+@media (max-width: 660px) {
+  .app .projectHeading .projectArt {
+    display: none;
+  }
+  .app .projectStats > span:last-child::before {
+    content: "· ";
+    margin-right: 3px;
+  }
+  .app .horizon .valley {
+    background-position: 50% 18%;
+  }
+}
+.app .settingPanel .mailSettings {
+  padding-bottom: 24px;
+  margin-bottom: 26px;
+  border-bottom: 1px solid var(--line);
+}
+.mailSettings p {
+  margin: 0;
+}
+.mailSettings a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mailSettings small {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.mailSettings button {
+  justify-self: start;
+  color: var(--green);
+  font-weight: 600;
+}
+.confirmLogin {
+  margin: auto;
+  width: min(460px, 94vw);
+  max-height: 94svh;
+  overflow: auto;
+  border: none;
+  border-radius: 18px;
+  background: #fcfaf3;
+  color: #153e32;
+  padding: clamp(18px, 4vw, 30px);
+}
+.confirmLogin::backdrop {
+  background: #071d1b80;
+}
+.confirmLogin .entrance {
+  display: block;
+  min-height: auto;
+  padding: 0;
+}
+.confirmLogin .entryLeft {
+  padding: 0;
+  gap: 16px;
+}
+.confirmLogin .entryBody h1 {
+  font-size: 32px;
+}
+.confirmLogin .valley,
+.confirmLogin .trust,
+.confirmLogin .brand {
+  display: none;
+}
+.confirmLogin > button {
+  margin: 16px auto 0;
+  border: none;
+  background: none;
+  font-weight: 600;
+}
+
+a.routeLink,
+.projectLink {
+  text-decoration: none;
+}
+.app .settingTabs {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.app .emailLink,
+.routeError a {
+  color: var(--green);
+  font-weight: 600;
+}
+.app .projectLink:hover {
+  background: var(--soft);
+}
+.routeError {
+  max-width: 480px;
+  margin: auto;
+  padding: 20vh 24px 0;
+}
+.routeError small {
+  color: var(--green);
+  font-weight: 600;
+}
+.routeError p {
+  color: var(--quiet);
+  margin: 12px 0 24px;
+  line-height: 1.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app article[data-view] {
+    animation: page-arrive 140ms ease-out;
+  }
+  @keyframes page-arrive {
+    from {
+      opacity: 0.65;
+      transform: translateY(2px);
+    }
+  }
+}

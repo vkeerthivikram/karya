@@ -1,0 +1,433 @@
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/fraunces";
+:root {
+  font-family: "DM Sans Variable", sans-serif;
+  --green: #11573f;
+  --sel: #deefe4;
+  --soft: #f5f7f3;
+  --line: #e1e6df;
+}
+.entrance {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100svh;
+  background: #fcfaf4;
+  color: #103927;
+  padding: 20px;
+  gap: 22px;
+}
+.entryLeft {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(12px, 4vh, 56px) 0 clamp(10px, 3vh, 36px)
+    clamp(16px, 5.1vw, 95px);
+  gap: 36px;
+}
+.valley {
+  border-radius: 26px;
+  background: url(/valley.webp) 54% 46% / cover no-repeat;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 850;
+  letter-spacing: -1.8px;
+  font-size: 36px;
+  line-height: 1;
+  color: inherit;
+}
+.brand i {
+  display: block;
+  height: 1.12em;
+  width: 1em;
+  clip-path: polygon(
+    0 23%,
+    27% 0,
+    27% 41%,
+    68% 6%,
+    100% 6%,
+    56% 51%,
+    100% 94%,
+    64% 94%,
+    27% 60%,
+    27% 83%,
+    0 100%
+  );
+  background:
+    linear-gradient(90deg, #94b335 0%, #507932 26%, transparent 27%),
+    conic-gradient(
+      from 40deg at 33% 51%,
+      #2f9055,
+      #114428,
+      #51a95b,
+      #0f3926,
+      #17432d,
+      #2f9055
+    );
+}
+.entryBody {
+  width: min(88%, 490px);
+}
+.entryBody h1,
+.empty h2 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(42px, 4.7vw, 78px);
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+  font-weight: 580;
+}
+.entryBody > p {
+  font-size: clamp(15px, 1.26vw, 20px);
+  margin: 14px 0 30px;
+  color: #44534a;
+}
+.entrance form,
+.entryFields:not([hidden]) {
+  display: grid;
+  gap: 19px;
+  margin: 0;
+}
+.entrance label.authField {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 670;
+}
+.authField > span,
+.authField > input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fffefa;
+  border: 1px solid #a4afa4;
+  border-radius: 11px;
+  padding: 0 17px;
+  height: 54px;
+  font-size: 16px;
+  font-weight: 450;
+}
+.authField > span:focus-within {
+  outline: 3px solid #17614020;
+  border-color: #165638;
+}
+.authField > span input {
+  flex: 1;
+  outline: none;
+  background: none;
+  border: none;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+}
+.authField button,
+.entrance .link {
+  border: 0;
+  padding: 6px;
+  background: none;
+  color: #144d35;
+  justify-content: center;
+}
+.authField button {
+  margin-right: -5px;
+}
+.authField svg,
+.trust svg {
+  width: 21px;
+  height: 21px;
+}
+.entryFields small {
+  margin-top: -10px;
+}
+.entrance .enter {
+  height: 56px;
+  font-size: 17px;
+  border-radius: 12px;
+  position: relative;
+  margin-top: 4px;
+}
+.enter svg {
+  position: absolute;
+  right: 22px;
+  width: 23px;
+  height: 23px;
+}
+.primary {
+  background: #104d32;
+  color: white;
+  box-shadow: 0 2px 5px #0b392014;
+}
+.primary:hover {
+  background: #176343;
+}
+.trust {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  color: #415348;
+}
+.entrance [role="alert"] {
+  margin: 0;
+  color: #a43421;
+}
+.factor {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.factor summary {
+  cursor: pointer;
+  color: #195c3a;
+}
+.factor code {
+  overflow-wrap: anywhere;
+}
+.entrance .link:hover {
+  text-decoration: underline;
+}
+.app aside .brand {
+  margin: 10px 15px 37px;
+  font-size: 29px;
+  color: var(--green);
+}
+.app aside {
+  background: var(--soft);
+}
+.app footer {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.app footer small {
+  display: block;
+  text-transform: capitalize;
+}
+.app h1 {
+  letter-spacing: -0.045em;
+}
+.empty {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: 1fr 40%;
+  min-height: 310px;
+  background: var(--soft);
+}
+.empty > div:first-child {
+  padding: clamp(22px, 4vw, 60px);
+  align-self: center;
+}
+.empty h2 {
+  font-size: clamp(29px, 3vw, 47px);
+  margin: 0;
+}
+.empty p {
+  color: var(--quiet);
+  max-width: 46ch;
+  margin: 16px 0 25px;
+}
+.empty .valley {
+  border-radius: 0;
+  background-position: center 55%;
+}
+@media (max-height: 770px) and (min-width: 761px) {
+  .entryLeft {
+    gap: 22px;
+    padding-block: 12px;
+  }
+  .entryBody h1 {
+    font-size: 50px;
+  }
+  .entryBody > p {
+    margin: 8px 0 18px;
+  }
+  .entrance form,
+  .entryFields:not([hidden]) {
+    gap: 13px;
+  }
+  .authField > span {
+    height: 46px;
+  }
+  .entrance .enter {
+    height: 49px;
+  }
+  .brand {
+    font-size: 30px;
+  }
+}
+@media (max-width: 760px) {
+  .entrance {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    padding: 12px;
+    gap: 12px;
+  }
+  .valley {
+    background-image: url(/valley-small.webp);
+  }
+  .entrance > .valley {
+    grid-row: 1;
+    height: clamp(110px, 20vh, 190px);
+    border-radius: 17px;
+    background-position: 50% 31%;
+  }
+  .entryLeft {
+    padding: 12px clamp(10px, 4vw, 30px);
+    gap: 26px;
+  }
+  .entryBody {
+    width: 100%;
+    max-width: none;
+  }
+  .brand {
+    font-size: 27px;
+  }
+  .entryBody h1 {
+    font-size: 41px;
+  }
+  .entryBody > p {
+    margin: 10px 0 20px;
+  }
+  .trust {
+    font-size: 12px;
+  }
+  .empty {
+    grid-template-columns: 1fr;
+  }
+  .empty .valley {
+    height: 145px;
+    grid-row: 1;
+  }
+  .authField > span {
+    height: 49px;
+  }
+  .entrance form,
+  .entryFields:not([hidden]) {
+    gap: 15px;
+  }
+}
+.factor svg {
+  width: 164px;
+  height: 164px;
+}
+.app header b,
+.app footer div,
+.app h1 {
+  overflow-wrap: anywhere;
+}
+.app header b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.glance {
+  display: grid;
+  grid-template-columns: 1fr 38%;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  margin-top: 24px;
+}
+.glance > div:first-child {
+  padding: 28px;
+}
+.glance .valley {
+  border-radius: 0;
+  background-position: center 50%;
+}
+.glance h2 {
+  font:
+    500 clamp(26px, 3vw, 42px) "Fraunces Variable",
+    serif;
+  letter-spacing: -0.04em;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.glance p {
+  margin: 0 0 18px;
+  color: var(--quiet);
+}
+.laneEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 105px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.laneEmpty button {
+  background: none;
+  border: none;
+}
+.settingPanel {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(14px, 2vw, 28px);
+  margin-top: 24px;
+  max-width: 1000px;
+}
+.settingPanel h2:first-child {
+  margin-top: 0;
+}
+.settingPanel p {
+  color: var(--quiet);
+}
+.settingPanel .row:last-child {
+  border: none;
+}
+.settingPanel form {
+  margin: 0;
+}
+.settingPanel label input {
+  max-width: 40%;
+}
+.projectShade {
+  align-items: center;
+  justify-content: center;
+}
+.projectShade [role="dialog"] {
+  border-radius: 18px;
+  max-width: 92vw;
+}
+.projectShade form label {
+  display: grid;
+  justify-content: stretch;
+}
+.app aside :is(button,.routeLink) svg {
+  color: var(--quiet);
+}
+.app aside .sel svg {
+  color: var(--green);
+}
+.app .row small {
+  font-variant-numeric: tabular-nums;
+}
+.app .calendar > div {
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .glance {
+    grid-template-columns: 1fr;
+  }
+  .glance .valley {
+    display: none;
+  }
+  .settingTabs {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 9px;
+  }
+  .settingPanel .row strong {
+    min-width: 50%;
+    font-size: 13px;
+  }
+}

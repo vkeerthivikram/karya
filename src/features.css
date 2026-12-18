@@ -1,0 +1,195 @@
+.app .featurePanel,
+.app .discussion {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.app .featurePanel h2,
+.app .featurePanel p,
+.app .discussion h3 {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.app .featurePanel form,
+.app .featurePanel label,
+.app .moreFields label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+}
+.app .featurePanel form {
+  gap: 14px;
+  margin-top: 16px;
+}
+.app .featurePanel label:has([type="checkbox"]),
+.app .moreFields label:has([type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+}
+.app .featurePanel [type="checkbox"],
+.app .moreFields [type="checkbox"] {
+  width: auto;
+}
+.app .featurePanel button {
+  align-self: flex-start;
+}
+.app .featurePanel input,
+.app .featurePanel select,
+.app .moreFields select,
+.app .discussion textarea {
+  max-width: 100%;
+}
+.app .featurePanel pre {
+  font-size: 12px;
+  overflow: auto;
+}
+.app .featurePanel .row {
+  flex-wrap: wrap;
+}
+.app .featurePanel progress {
+  width: 85px;
+}
+.app .saved {
+  margin: 8px 14px;
+}
+.app summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.app .unread {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: var(--sel);
+  color: var(--green);
+}
+.app .personalSettings,
+.app .insightGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr));
+  gap: 15px;
+}
+.app .inlineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.app .discussion {
+  padding: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.app .discussion .upload {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  font-size: 12px;
+  gap: 5px;
+}
+.app .discussion .upload input {
+  max-width: 100%;
+}
+.app .discussion .note {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.app .note p,
+.app .taskMeta p,
+.app .taskRead p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.app .note blockquote {
+  padding-left: 10px;
+  border-left: 2px solid var(--green);
+  color: var(--quiet);
+}
+.app .taskMeta small {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 6px;
+  margin: 3px;
+  background: var(--soft);
+}
+.app .taskMeta a,
+.app .featurePanel a {
+  color: var(--green);
+}
+.app .moreFields {
+  margin: 12px 0;
+}
+.app .timeline button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 2fr auto;
+  font-size: 13px;
+}
+.app .timeline button div {
+  position: relative;
+  height: 8px;
+  background: var(--soft);
+}
+.app .timeline i {
+  position: absolute;
+  top: 0;
+  clip-path: none;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--green);
+}
+.app .sparkBars {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.app .sparkBars div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.app .sparkBars span {
+  display: block;
+  width: 18px;
+  border-radius: 4px;
+  background: var(--green);
+}
+.app .taskPanel code {
+  background: var(--soft);
+  padding: 2px 5px;
+}
+.app .featurePanel .row strong,
+.app .timeline strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .app .timeline button {
+    grid-template-columns: 1fr 1fr;
+    font-size: 12px;
+  }
+  .app .timeline button div {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .app .featurePanel {
+    padding: 12px;
+  }
+}
+
+.app .archiveState {
+  background: var(--soft);
+  color: var(--quiet);
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+}

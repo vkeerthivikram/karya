@@ -1,0 +1,757 @@
+:root {
+  --quiet: #596362;
+  --line: #e4e7e6;
+  --soft: #f7f8f8;
+  --sel: #e5f1eb;
+  --green: #146348;
+  color: #202625;
+  caret-color: var(--green);
+}
+::selection {
+  background: #bcebd6;
+  color: #123d2c;
+}
+.dark {
+  --bg: #191b1e;
+  --soft: #202326;
+  --line: #33383b;
+  --sel: #233d34;
+  --green: #80dfb6;
+  --quiet: #b2baba;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--quiet);
+}
+.brand,
+.app h1,
+.entryBody h1,
+.empty h2 {
+  letter-spacing: -0.035em;
+}
+.entrance {
+  background: #fcfaf3;
+  color: #192922;
+  padding: clamp(24px, 4vw, 80px);
+  grid-template-columns: 47fr 53fr;
+  gap: 0;
+}
+.valley {
+  border-radius: 18px;
+}
+.windowDefinition {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.entrance > .valley {
+  background-position: 50% 12%;
+  align-self: center;
+  width: 100%;
+  height: 100%;
+  max-height: 72vw;
+  clip-path: url(#valley-windows);
+}
+.registerLine {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+  color: var(--quiet);
+}
+.registerLine .link {
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+.entrance form > button[value="Google"] {
+  justify-content: center;
+  font-weight: 550;
+}
+.app svg.distribution {
+  width: clamp(90px, 20vw, 300px);
+  height: 7px;
+  border-radius: 4px;
+  color: #a7b3af;
+  margin-left: auto;
+}
+.entryLeft {
+  padding: 12px clamp(26px, 3.5vw, 72px) 12px 0;
+  align-items: center;
+  gap: 26px;
+}
+.entryBody,
+.entryLeft > .brand,
+.trust {
+  width: min(100%, 402px);
+}
+.entryLeft > .brand {
+  font-size: 30px;
+  gap: 10px;
+  color: #123f31;
+}
+.entryBody h1 {
+  font:
+    520 clamp(34px, 3.8vw, 52px)/1.1 "Fraunces Variable",
+    Georgia,
+    serif;
+  color: #103e30;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.entryBody > p {
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 9px 0 24px;
+}
+.entrance form,
+.entryFields:not([hidden]) {
+  gap: 16px;
+}
+.entrance label.authField {
+  font-size: 14px;
+  gap: 7px;
+  font-weight: 580;
+}
+.authField > span,
+.authField > input {
+  height: 48px;
+  border-radius: 8px;
+  border-color: #aab7ae;
+  background: white;
+  padding: 0 12px;
+  gap: 10px;
+}
+.authField svg,
+.trust svg {
+  width: 18px;
+  height: 18px;
+  color: #586d63;
+}
+.authField button {
+  padding: 10px;
+}
+.authField input[name="code"] {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.13em;
+}
+.entrance .enter {
+  height: 49px;
+  font-size: 16px;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.enter svg {
+  width: 18px;
+  right: 16px;
+}
+.trust {
+  font-size: 13px;
+  color: #53645c;
+}
+.steps,
+.steps li,
+.steps li + li:before {
+  display: flex;
+  align-items: center;
+}
+.steps {
+  gap: 12px;
+  margin: 0 0 25px;
+  font-size: 13px;
+  color: var(--quiet);
+  font-weight: 550;
+}
+.steps li {
+  gap: 8px;
+}
+.steps li + li {
+  flex: 1;
+}
+.steps li + li:before {
+  content: "";
+  height: 1px;
+  background: #cfd8d3;
+  flex: 1;
+}
+.steps span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e9eceb;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.steps .reached {
+  color: var(--green);
+}
+.reached span {
+  background: var(--green);
+  color: white;
+}
+.app {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.app svg {
+  height: 17px;
+  width: 17px;
+  stroke-width: 1.8;
+}
+.app button,
+.app input,
+.app select,
+.app textarea {
+  border-radius: 7px;
+  padding: 8px 11px;
+}
+.app button:disabled {
+  cursor: not-allowed;
+}
+.app .primary {
+  background: #176346;
+  padding: 9px 14px;
+  gap: 6px;
+}
+.app .primary:hover {
+  background: #104d36;
+}
+.dark .primary {
+  background: #9be3c4;
+  color: #133827;
+}
+.dark .primary:hover {
+  background: #b1f4d7;
+}
+.app aside {
+  padding: 16px 11px;
+}
+.app aside .brand {
+  margin: 5px 11px 21px;
+  font-size: 23px;
+  gap: 8px;
+}
+.app aside :is(button,.routeLink) {
+  min-height: 35px;
+  margin: 1px 0;
+  gap: 10px;
+  padding: 6px 10px;
+  flex-shrink: 0;
+}
+.app aside .sel {
+  box-shadow: none;
+  color: var(--green);
+}
+.app aside section {
+  font-size: 13px;
+  color: var(--quiet);
+  padding-left: 11px;
+}
+.app aside hr {
+  margin: 19px 8px;
+}
+.app aside .find {
+  background: var(--bg);
+  border-color: var(--line);
+  margin-bottom: 14px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.app aside .find:hover {
+  border-color: var(--quiet);
+}
+kbd,
+.quickSearch button {
+  font:
+    500 11px "DM Sans Variable",
+    sans-serif;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--quiet);
+  margin-left: auto;
+}
+.app header {
+  height: 53px;
+  gap: 10px;
+  font-size: 13px;
+}
+.app header button {
+  padding: 7px;
+}
+.app .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.app article {
+  padding: 24px clamp(18px, 2.5vw, 40px);
+}
+.app h1 {
+  font-size: 25px;
+  font-weight: 650;
+}
+.app h2:not(.empty h2, .glance h2) {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.app nav {
+  margin-top: 14px;
+  gap: 16px;
+}
+.app nav :is(button,.routeLink) {
+  border-radius: 0;
+  padding: 11px 3px;
+  gap: 7px;
+  border-bottom-width: 2px;
+}
+.app nav :is(button,.routeLink):hover {
+  color: var(--green);
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--green);
+}
+.app .filters {
+  gap: 8px;
+  margin: 18px 0;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.filters label {
+  border-radius: 7px;
+  gap: 8px;
+  min-width: 190px;
+}
+.app .filters input {
+  padding-left: 0;
+  outline: none;
+}
+.filters label:focus-within {
+  outline: 2px solid var(--green);
+}
+.app .resetFilters {
+  color: var(--green);
+  border: 0;
+  gap: 5px;
+}
+.app .board {
+  gap: 14px;
+}
+.app .lane {
+  padding: 9px;
+  min-height: 0;
+}
+.app .lane h3 {
+  font-size: 14px;
+  margin: 5px 5px 14px;
+  gap: 8px;
+}
+.lane h3 small {
+  margin-left: 0;
+  font-variant-numeric: tabular-nums;
+}
+.app .dot {
+  width: 11px;
+  height: 11px;
+  background: none;
+  border: 1.6px solid #8c9898;
+}
+.app .d1 {
+  background: linear-gradient(90deg, #d68a0f 50%, transparent 50%);
+  border-color: #d68a0f;
+}
+.app .d2 {
+  background: #26996f;
+  border-color: #26996f;
+}
+.app .card {
+  border-radius: 12px;
+  padding: 13px;
+  margin-bottom: 8px;
+  box-shadow: none;
+}
+.app .card strong {
+  font-size: 15px;
+  margin: 6px 0 15px;
+  font-weight: 570;
+}
+.app .card div {
+  font-size: 12px;
+  gap: 8px;
+}
+.card div svg {
+  width: 14px;
+  height: 14px;
+}
+.app .tag {
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+.app .row {
+  border-radius: 0;
+  gap: 12px;
+  padding: 10px 6px;
+}
+.taskRow small {
+  min-width: 50px;
+}
+.taskRow > span:nth-last-child(2) {
+  min-width: 100px;
+  font-variant-numeric: tabular-nums;
+}
+.taskStatus,
+.summaryLine,
+.summaryLine span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.taskStatus {
+  min-width: 105px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.summaryLine {
+  gap: 22px;
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.summaryLine b {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.noTasks {
+  color: var(--quiet);
+}
+.late {
+  color: #ba3527;
+}
+.dark .late {
+  color: #ff9284;
+}
+.app .empty,
+.app .glance {
+  border-radius: 14px;
+}
+.app .glance {
+  grid-template-columns: 1fr 33%;
+}
+.glance h2,
+.empty h2 {
+  font-size: 29px;
+}
+.app .settingPanel {
+  border: none;
+  padding: 0;
+  max-width: 800px;
+}
+.quick {
+  position: fixed;
+  inset: 13svh 0 auto;
+  margin: auto;
+  width: min(570px, 94vw);
+  background: var(--bg);
+  color: inherit;
+  border: none;
+  border-radius: 14px;
+  box-shadow: 0 18px 72px #0917133d;
+  overflow: hidden;
+}
+.quick::backdrop {
+  background: #0b121759;
+}
+.quickSearch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 16px;
+}
+.quickSearch input {
+  outline: none;
+  flex: 1;
+  border: 0;
+  padding-inline: 0;
+  font-size: 16px;
+}
+.quickSearch:focus-within {
+  border-color: var(--green);
+}
+.quick #results {
+  max-height: 49svh;
+  overflow: auto;
+  padding: 6px;
+  scroll-padding: 6px;
+}
+.quick [role="option"] {
+  width: 100%;
+  border: none;
+  text-align: left;
+  min-height: 40px;
+}
+.quick [role="option"] span,
+.quick small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.quick [role="option"] span {
+  flex: 1;
+}
+.quick small {
+  max-width: 40%;
+}
+.quick [aria-selected="true"] {
+  background: var(--sel);
+  color: var(--green);
+}
+.quickHint,
+.quick p {
+  padding: 12px 17px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.quickHint {
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 900px) {
+  .app aside {
+    top: 53px;
+    width: min(290px, 88vw);
+  }
+  .app aside :is(button,.routeLink),
+  .app header button,
+  .app nav :is(button,.routeLink),
+  .app .filters select,
+  .app .filters input,
+  .app .primary {
+    min-height: 44px;
+  }
+  .app header button {
+    min-width: 40px;
+    justify-content: center;
+  }
+  .app header {
+    gap: 4px;
+  }
+  .app .filters input,
+  .app form input,
+  .app form textarea,
+  .app select {
+    font-size: 16px;
+  }
+  .app .filters select {
+    padding: 7px 3px;
+    font-size: 14px;
+  }
+  .app .filters label {
+    flex-basis: 100%;
+  }
+  .app .taskRow {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 7px;
+  }
+  .taskRow strong {
+    grid-column: 2/3;
+  }
+  .taskRow .taskStatus {
+    min-width: 0;
+  }
+  .taskRow .avatar {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .app nav {
+    gap: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .entrance {
+    grid-template-columns: 1fr;
+    padding: 10px;
+    gap: 0;
+  }
+  .entrance > .valley {
+    height: clamp(94px, 21svh, 208px);
+    background-position: 50% 4%;
+    clip-path: none;
+    border-radius: 12px;
+  }
+  .entryLeft {
+    padding: 22px 12px 12px;
+    gap: 22px;
+    justify-content: flex-start;
+  }
+  .entryLeft > .brand {
+    font-size: 23px;
+  }
+  .entryBody h1 {
+    font-size: clamp(33px, 9vw, 42px);
+  }
+  .app svg.distribution {
+    width: 100%;
+    height: 5px;
+  }
+  .entryBody > p,
+  .steps {
+    margin-bottom: 18px;
+  }
+  .trust {
+    margin-top: auto;
+    justify-content: center;
+  }
+  .app .glance,
+  .app .empty {
+    grid-template-columns: 1fr;
+  }
+  .app article {
+    padding: 18px 14px;
+  }
+  .app .summaryLine {
+    gap: 10px;
+    font-size: 12px;
+  }
+  .app .summaryLine span {
+    gap: 5px;
+  }
+  .quick {
+    top: 5svh;
+  }
+  .quickHint {
+    display: none;
+  }
+  .quickSearch {
+    padding: 7px 10px;
+    gap: 4px;
+  }
+  .quickSearch button {
+    min-height: 36px;
+  }
+  .app .filters select {
+    min-width: 0;
+    width: 30%;
+  }
+  .app .settingPanel label {
+    display: grid;
+    justify-content: stretch;
+  }
+  .app .settingPanel label input {
+    max-width: 100%;
+  }
+}
+@media (max-width: 360px) {
+  .steps {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .steps li {
+    gap: 4px;
+  }
+  .app header > .avatar {
+    display: none;
+  }
+}
+
+/* The lane previews a drop. Only a confirmed status change marks the task. */
+.app .lane[data-target] {
+  background-color: var(--sel);
+  outline: 1px dashed var(--green);
+  outline-offset: -1px;
+}
+.app .card[draggable="true"]:active {
+  cursor: grabbing;
+}
+.app button[data-moved] {
+  background-color: var(--sel);
+  border-color: var(--green);
+}
+.app .lane,
+.app .card,
+.app .taskRow,
+.app aside :is(button,.routeLink),
+.app nav :is(button,.routeLink),
+.primary,
+.authField > span,
+.steps span {
+  transition:
+    background-color 120ms,
+    border-color 120ms,
+    color 120ms;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --settle: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .shade:not(.projectShade) > [role="dialog"] {
+    animation: task-panel 200ms var(--settle);
+  }
+  .projectShade > [role="dialog"],
+  .quick[open] {
+    animation: open-dialog 150ms var(--settle);
+  }
+  .app aside.show {
+    animation: open-menu 180ms var(--settle);
+  }
+  .app .toast {
+    animation: notice 150ms var(--settle);
+  }
+  .app .card[data-moved] {
+    animation: place-task 180ms var(--settle);
+  }
+  .entrance .enter svg {
+    transition: transform 120ms var(--settle);
+  }
+  .entrance .enter:is(:hover, :focus-visible):enabled svg {
+    transform: translateX(3px);
+  }
+  .steps li:nth-child(2).reached::before {
+    animation: complete-step 200ms var(--settle);
+    transform-origin: left;
+  }
+}
+.steps li:nth-child(2).reached::before {
+  background: var(--green);
+}
+@keyframes task-panel {
+  from {
+    transform: translateX(32px);
+    opacity: 0.78;
+  }
+}
+@keyframes open-dialog {
+  from {
+    transform: translateY(-6px);
+    opacity: 0.75;
+  }
+}
+@keyframes open-menu {
+  from {
+    transform: translateX(-18px);
+    opacity: 0.8;
+  }
+}
+@keyframes notice {
+  from {
+    transform: translate(-50%, 6px);
+    opacity: 0.75;
+  }
+}
+@keyframes place-task {
+  from {
+    transform: scale(0.985);
+  }
+}
+@keyframes complete-step {
+  from {
+    transform: scaleX(0);
+  }
+}

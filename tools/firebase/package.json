@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "firebase-tools": "16.0.1"
+  },
+  "overrides": {
+    "glob": "14.0.9"
+  }
+}

@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+export PATH="$PWD/.local:$PWD/.local/google-cloud-sdk/bin:$PWD/.local/cli/node_modules/.bin:$PWD/.venv/bin:$PATH"
+mkdir -p .local
+bootstrap() { terraform -chdir=infra/bootstrap "$@"; }
+service() { terraform -chdir=infra "$@"; }
+project() { bootstrap output -raw project; }
+check_login() {
+ if ! gcloud auth list --filter=status:ACTIVE --format='value(account)' | grep -q . || ! gcloud auth application-default print-access-token >/dev/null; then
+  echo 'Run ./karya login first.' >&2
+  exit 1
+ fi
+}
+case "${1:-help}" in
+login)
+ gcloud auth login --update-adc
+ gcloud billing accounts list
+ ;;
+check)
+ for tool in gcloud terraform firebase docker node npm alembic; do command -v "$tool"; done
+ check_login
+ gcloud billing accounts list
+ ;;
+local)
+ npm run build
+ exec .venv/bin/python local_stack.py
+ ;;
+bootstrap)
+ check_login
+ export TF_VAR_trusted_github_owner_id="$(gh api user --jq .id)"
+ [[ "$TF_VAR_trusted_github_owner_id" == 61373970 ]] || { echo 'Check the GitHub owner and Terraform trust policy.' >&2; exit 1; }
+ bootstrap init
+ if [[ ! -e .local/project-id ]]; then
+  printf 'karya-%s\n' "$(openssl rand -hex 5)" > .local/project-id
+ fi
+ export TF_VAR_project="$(cat .local/project-id)"
+ echo "Project $TF_VAR_project"
+ gcloud billing accounts list
+ read -rp 'Billing account ID (XXXXXX-XXXXXX-XXXXXX): ' TF_VAR_billing_account
+ [[ "$TF_VAR_billing_account" =~ ^[0-9A-Za-z]{6}-[0-9A-Za-z]{6}-[0-9A-Za-z]{6}$ ]] || exit 1
+ export TF_VAR_billing_account
+ read -rp 'Billing currency (e.g. INR or USD): ' TF_VAR_budget_currency
+ read -rp 'Monthly alert in whole billing currency units (e.g. 2 for USD): ' TF_VAR_budget_units
+ export TF_VAR_budget_currency TF_VAR_budget_units
+ echo 'Review the changes below. Alerts do not enforce a spending cap.'
+ bootstrap apply
+ bootstrap output dns
+ ;;
+dns)
+ bootstrap output dns
+ ;;
+secrets)
+ check_login
+ PROJECT="$(project)"
+ .venv/bin/python provision_db.py "$PROJECT"
+ ;;
+github-vars)
+ echo "PROJECT=$(project)"
+ echo "WIF_PROVIDER=$(bootstrap output -raw github_provider)"
+ echo "DEPLOYER=$(bootstrap output -raw github_deployer)"
+ ;;
+foundation|deploy)
+ check_login
+ export TF_VAR_project="$(project)"
+ export TF_VAR_web_key="$(bootstrap output -raw web_key)"
+ read -rp 'Verified bootstrap administrator Firebase UID: ' TF_VAR_admin_uid
+ [[ -n "$TF_VAR_admin_uid" ]] || exit 1
+ export TF_VAR_admin_uid
+ for secret in karya-db karya-mail; do
+  gcloud secrets versions describe latest --secret="$secret" --project="$TF_VAR_project" --format='value(state)' | grep -qx ENABLED
+ done
+ service init
+ REPO="us-central1-docker.pkg.dev/$TF_VAR_project/karya/api"
+ if [[ "$1" == foundation ]]; then
+   read -rp 'Image digest from the approved prepare workflow (full URI): ' TF_VAR_image
+   digest="${TF_VAR_image#"$REPO@sha256:"}"
+   [[ "$TF_VAR_image" == "$REPO@sha256:$digest" && "$digest" =~ ^[0-9a-f]{64}$ ]] || exit 1
+   export TF_VAR_image
+   service apply
+   exit 0
+ fi
+ npm run build
+ .venv/bin/python -m pytest -q
+ TAG="$REPO:$(date -u +%Y%m%d%H%M%S)"
+ docker build --platform linux/amd64 -t "$TAG" .
+ export DOCKER_CONFIG="$(mktemp -d "$PWD/.local/docker.XXXXXX")"
+ trap 'docker logout us-central1-docker.pkg.dev >/dev/null 2>&1 || true' EXIT
+ gcloud auth print-access-token | docker login -u oauth2accesstoken --password-stdin https://us-central1-docker.pkg.dev
+ docker push "$TAG"
+ export TF_VAR_image="$TAG"
+ service apply
+ firebase target:apply hosting workspace "$(bootstrap output -raw site)" --project "$TF_VAR_project"
+ firebase deploy --only hosting:workspace --project "$TF_VAR_project"
+ echo "Inspect https://$(bootstrap output -raw site).web.app and verify the custom domain."
+ ;;
+verify)
+ site="$(bootstrap output -raw site)"
+ for host in "$site.web.app" karya.vkvikram.com; do
+  curl -fsS "https://$host/api/config" | python -c 'import json,sys; c=json.load(sys.stdin); assert not c.get("workstation") and c["apiKey"]'
+  [[ "$(curl -sS -o /dev/null -w '%{http_code}' -H 'X-Karya: 1' "https://$host/api/state")" == 401 ]]
+  echo "$host HTTPS and anonymous denial passed"
+ done
+ ;;
+*)
+ echo 'Usage: ./karya {local|login|check|bootstrap|github-vars|foundation|dns|secrets|deploy|verify}'
+ ;;
+esac
