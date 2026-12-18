@@ -78,7 +78,7 @@ resource "google_cloud_run_v2_service" "api" {
         cpu_idle = true
       }
       dynamic "env" {
-        for_each = { SERVICE_URL = local.url, QUEUE = google_cloud_tasks_queue.mail.id, WORKER = local.worker, GOOGLE_CLOUD_PROJECT = var.project, WEB_KEY = var.web_key, AUTH_DOMAIN = "${var.project}.firebaseapp.com", ADMIN_UID = var.admin_uid, AI_SECRET = google_secret_manager_secret.ai.id, APPROVED_AI_BASE = var.compatible_base }
+        for_each = { SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt", SERVICE_URL = local.url, QUEUE = google_cloud_tasks_queue.mail.id, WORKER = local.worker, GOOGLE_CLOUD_PROJECT = var.project, WEB_KEY = var.web_key, AUTH_DOMAIN = "${var.project}.firebaseapp.com", ADMIN_UID = var.admin_uid, AI_SECRET = google_secret_manager_secret.ai.id, APPROVED_AI_BASE = var.compatible_base }
         content {
           name  = env.key
           value = env.value
