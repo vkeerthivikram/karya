@@ -1,28 +1,15 @@
 .app {
   font-variant-numeric: tabular-nums;
 }
-.app aside {
-  background: var(--paper);
-  padding: 18px 13px;
-}
-.app aside .brand {
-  font-size: 26px;
-  margin: 4px 10px 25px;
-}
 .app aside :is(button, .routeLink) {
-  min-height: 37px;
   margin-block: 2px;
   font-weight: 530;
 }
 .app aside .sel {
   font-weight: 680;
 }
-.app aside .find {
-  box-shadow: 0 2px 3px #142c2110;
-}
 .app aside footer {
   font-weight: 620;
-  padding-inline: 9px;
 }
 .app aside footer small {
   font-weight: 450;
@@ -53,57 +40,26 @@
 }
 .app .horizon {
   position: relative;
-  isolation: isolate;
-  display: block;
   margin: 0;
   border: none;
-  border-radius: 18px;
-  background: var(--wash);
 }
 .app .horizon .valley {
-  display: block;
-  position: absolute;
-  inset: 0 0 0 33%;
   z-index: -1;
-  background-position: 50% 12%;
   border-radius: 0;
-  mask-image: linear-gradient(90deg, transparent, #000 47%);
-}
-.dark .horizon .valley {
-  opacity: 0.76;
-}
-.app .horizon > div:first-child {
-  padding: 30px 34px;
-  max-width: 58%;
 }
 .horizon h1 {
   font:
     520 38px/1.1 "Fraunces Variable",
     Georgia,
     serif;
-  letter-spacing: -0.04em;
   text-wrap: balance;
-}
-.horizon p {
-  margin: 7px 0 18px;
-  font-size: 14px;
-  color: var(--quiet);
 }
 .horizon .primary b {
   padding: 0 5px;
   border-radius: 4px;
-  background: #ffffff26;
 }
 .horizon button svg:last-child {
   margin-left: 6px;
-}
-.app .onboarding {
-  max-width: 780px;
-  margin: 36px auto;
-}
-.app .onboarding h2:first-child {
-  font-size: 22px;
-  margin: 0 0 6px;
 }
 .onboarding p {
   color: var(--quiet);
@@ -112,12 +68,10 @@
 }
 .app .onboarding button {
   width: 100%;
-  padding: 18px 10px;
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0;
   text-align: left;
-  gap: 16px;
 }
 .onboarding button > span {
   flex: 1;
@@ -131,16 +85,7 @@
   font-size: 13px;
 }
 .app .onboarding button svg:first-child {
-  width: 39px;
-  height: 39px;
   padding: 10px;
-  background: var(--mist);
-  color: var(--green);
-  border-radius: 12px;
-}
-.app .onboarding button:nth-of-type(2) svg:first-child {
-  background: var(--sand);
-  color: var(--warm);
 }
 .app .onboarding button svg:last-child {
   color: var(--quiet);
@@ -185,18 +130,6 @@
 .week small {
   grid-column: 2;
   grid-row: 2;
-}
-.app .week button:first-child {
-  background: var(--mist);
-  border-color: transparent;
-  color: var(--green);
-}
-.app .week button:hover {
-  border-color: var(--green);
-}
-.app .week button[aria-pressed="true"] {
-  background: var(--green);
-  color: var(--bg);
 }
 .week button[aria-pressed="true"] :is(span, small) {
   color: inherit;
@@ -290,16 +223,9 @@
 .app nav {
   gap: 22px;
 }
-.app nav .active {
-  color: var(--green);
-}
 .app .filters {
   margin: 18px 0;
   align-items: stretch;
-}
-.app .filters label {
-  background: var(--soft);
-  border-color: transparent;
 }
 .app .filters input {
   background: transparent;
@@ -309,7 +235,6 @@
   max-width: 200px;
 }
 .app .board {
-  gap: 16px;
   align-items: start;
 }
 .app .lane {
@@ -328,15 +253,12 @@
   background: var(--sel);
 }
 .app .lane h3 {
-  margin: 4px 4px 15px;
   gap: 8px;
   font-weight: 650;
 }
 .app .lane h3 small {
   min-width: 21px;
   text-align: center;
-  font-size: 12px;
-  background: var(--bg);
   border-radius: 6px;
   font-weight: 600;
 }
@@ -377,22 +299,11 @@
   justify-content: space-between;
 }
 .app .cardTop small {
-  font-size: 12px;
   margin: 0;
-  font-weight: 550;
-}
-.app .tag {
-  font-size: 11px;
-  font-weight: 620;
-  padding: 3px 7px;
 }
 .app .Medium {
   background: var(--sand);
   color: var(--warm);
-}
-.app .Low {
-  background: var(--mist);
-  color: var(--green);
 }
 .dark .High {
   color: #ffb9ae;
@@ -408,15 +319,11 @@
 .app .card:not([draggable="true"]) {
   cursor: pointer;
 }
-.app .shade {
-  background: #071d1b59;
-}
 .app .taskPanel {
   padding: 0 28px 36px;
   width: min(100%, 564px);
   color: inherit;
   overscroll-behavior: contain;
-  box-shadow: -12px 0 48px #0b231928;
 }
 .app:has(.shade) main {
   pointer-events: none;
@@ -429,7 +336,6 @@ body:has(.shade) {
   top: 0;
   z-index: 1;
   background: var(--bg);
-  height: 68px;
   gap: 8px;
   justify-content: flex-start;
   border-bottom: 1px solid var(--line);
@@ -454,11 +360,8 @@ body:has(.shade) {
   border-color: transparent;
 }
 .app .taskRead h2:first-child {
-  font-size: 26px;
-  line-height: 1.25;
   margin: 25px 0 14px;
   overflow-wrap: anywhere;
-  letter-spacing: -0.035em;
 }
 .taskRead p {
   color: var(--quiet);
@@ -498,16 +401,12 @@ body:has(.shade) {
 .app .properties select {
   font-size: 14px;
   font-weight: 610;
-  color: var(--green);
   padding: 6px 10px;
 }
 .app .taskPanel h3 {
   font-size: 15px;
   margin: 23px 0 12px;
   gap: 8px;
-}
-.taskPanel h3 svg {
-  color: var(--quiet);
 }
 .app .taskPanel .related {
   width: 100%;
@@ -640,16 +539,6 @@ body:has(.shade) {
   .app article {
     padding: 18px;
   }
-  .app aside :is(button, .routeLink) {
-    min-height: 43px;
-  }
-  .app .horizon > div:first-child {
-    padding: 24px;
-    max-width: 64%;
-  }
-  .horizon h1 {
-    font-size: 32px;
-  }
   .app .filters select {
     max-width: none;
   }
@@ -671,25 +560,7 @@ body:has(.shade) {
     padding: 15px 13px 40px;
   }
   .app .horizon {
-    display: flex;
     flex-direction: column-reverse;
-  }
-  .app .horizon .valley {
-    position: static;
-    height: 106px;
-    mask-image: none;
-    background-position: 50% 13%;
-  }
-  .app .horizon > div:first-child {
-    padding: 18px;
-    max-width: 100%;
-  }
-  .horizon h1 {
-    font-size: 28px;
-  }
-  .horizon p {
-    font-size: 13px;
-    margin: 6px 0 12px;
   }
   .app .week {
     gap: 3px;
@@ -729,7 +600,6 @@ body:has(.shade) {
     font-size: 12px;
   }
   .app .panelHead {
-    height: 58px;
     gap: 5px;
   }
   .app .calendar > div,
@@ -757,13 +627,6 @@ body:has(.shade) {
   .app nav {
     gap: 9px;
   }
-  .app .onboarding {
-    margin-top: 24px;
-  }
-  .app .onboarding button {
-    padding: 14px 0;
-    gap: 11px;
-  }
   .app .taskEdit label {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -777,16 +640,8 @@ body:has(.shade) {
     min-width: 0;
   }
 }
-.app .projectHeading .projectArt {
-  flex: 0 0 72px;
-  height: 68px;
-  background-position: 50% 27%;
-}
 .projectStats > span:last-child {
   white-space: nowrap;
-}
-.app .horizon .valley {
-  background-position: 50% 19%;
 }
 .app .cardTop small {
   margin-left: 0;
@@ -803,9 +658,6 @@ body:has(.shade) {
   .app .projectStats > span:last-child::before {
     content: "· ";
     margin-right: 3px;
-  }
-  .app .horizon .valley {
-    background-position: 50% 18%;
   }
 }
 .app .settingPanel .mailSettings {
@@ -837,12 +689,7 @@ body:has(.shade) {
   overflow: auto;
   border: none;
   border-radius: 18px;
-  background: #fcfaf3;
-  color: #153e32;
   padding: clamp(18px, 4vw, 30px);
-}
-.confirmLogin::backdrop {
-  background: #071d1b80;
 }
 .confirmLogin .entrance {
   display: block;

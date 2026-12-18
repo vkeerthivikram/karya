@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { AuthShell, Field, Submit, Factor } from "./AuthShell";
-import React, { useState } from "react";
+import { useState } from "react";
 import { initializeApp } from "firebase/app";
 import {
   getAuth,

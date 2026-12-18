@@ -85,45 +85,39 @@ export function LocalLogin({ ready, confirming = false }) {
         </span>
       </AuthShell>
     );
+  const [title, hint = ""] = {
+    setup: [
+      "Set up Karya",
+      "Create the administrator account for this workspace.",
+    ],
+    register: [
+      "Request access",
+      "Your administrator will review your request.",
+    ],
+    login: confirming
+      ? [
+          "Confirm your identity",
+          "Sign in with the same account to finish your admin action.",
+        ]
+      : ["Welcome back", "Sign in to your workspace."],
+    verify: [
+      "Verify your email",
+      "Enter the verification code sent to your email.",
+    ],
+    factor: [
+      "Authenticator",
+      secret
+        ? "Scan this QR code with your authenticator, then enter the six-digit code."
+        : "Enter the six-digit code from your authenticator.",
+    ],
+    reset: ["Reset password"],
+    recover: ["Recover access"],
+  }[factor ? "factor" : stage] ?? ["Opening Karya"];
   return (
     <AuthShell
       step={setup ? 1 : factor && secret && isAdminSetup ? 2 : 0}
-      title={
-        reset
-          ? "Reset password"
-          : setup
-            ? "Set up Karya"
-            : join
-              ? "Request access"
-              : login
-                ? confirming
-                  ? "Confirm your identity"
-                  : "Welcome back"
-                : verify
-                  ? "Verify your email"
-                  : factor
-                    ? "Authenticator"
-                    : stage === "recover"
-                      ? "Recover access"
-                      : "Opening Karya"
-      }
-      hint={
-        setup
-          ? "Create the administrator account for this workspace."
-          : join
-            ? "Your administrator will review your request."
-            : login
-              ? confirming
-                ? "Sign in with the same account to finish your admin action."
-                : "Sign in to your workspace."
-              : verify
-                ? "Enter the verification code sent to your email."
-                : factor
-                  ? secret
-                    ? "Scan this QR code with your authenticator, then enter the six-digit code."
-                    : "Enter the six-digit code from your authenticator."
-                  : ""
-      }
+      title={title}
+      hint={hint}
     >
       <form onSubmit={submit}>
         <div

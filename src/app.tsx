@@ -1,3 +1,4 @@
+import { values, priorities, stages, workflowStages, opts, people } from "./forms";
 import {
   cache,
   Boundary,
@@ -68,8 +69,6 @@ import "./rose.css";
 import { MonthPreview } from "./MonthPreview";
 import { QuickOpen } from "./QuickOpen";
 import { Brand, AuthShell, ThemeButton } from "./AuthShell";
-const stages = ["To do", "In progress", "Done"],
-  priorities = ["High", "Medium", "Low"];
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -85,8 +84,6 @@ const local = (n) =>
     .toISOString()
     .slice(0, 16);
 const now = () => Math.floor(Date.now() / 1000);
-const val = (e) => e.target.value;
-const values = (e) => Object.fromEntries(new FormData(e.currentTarget));
 let config: any;
 let signedIn = false;
 const sessionChannel =
@@ -164,7 +161,7 @@ async function api<T>(
       x.tasks.push(...next.tasks);
       x.more = next.more;
     }
-    x.tasks.sort((a, b) => a.rank - b.rank || a.id - b.id);
+    x.tasks.sort(order);
   }
   return x;
 }
@@ -225,12 +222,9 @@ const pages: any[] = [
   ["Settings", Settings],
 ];
 function StatusSummary({ tasks }) {
-  const counts = stages.map(
-    (stage) =>
-      tasks.filter(
-        (t) => (stages.includes(t.status) ? t.status : "In progress") === stage,
-      ).length,
-  );
+  const counts = [0, 0, 0];
+  for (const { status } of tasks)
+    counts[status === "To do" ? 0 : status === "Done" ? 2 : 1]++;
   return (
     <div className="summaryLine">
       {stages.map((stage, i) => (
@@ -848,7 +842,7 @@ function App({ initial }) {
   let id = project?.id || 0;
   const manager = project?.manager === me.id;
   const custom = project?.details?.stages || [];
-  const workflow = ["To do", "In progress", ...custom, "Done"];
+  const workflow = workflowStages(custom);
   const closedProjects = new Set(
     s.projects.filter((p) => p.details.archived).map((p) => p.id),
   );
@@ -1038,7 +1032,6 @@ function App({ initial }) {
       </p>
     );
   }
-  let opts = (a) => a.map((x) => <option key={x}>{x}</option>);
   const membershipLabels = new Map([
     ["request", "Membership change requested"],
     ["approve accept", "Membership change approved"],
@@ -1542,25 +1535,21 @@ function App({ initial }) {
                       aria-label="Filter tasks"
                       placeholder="Filter tasks by title or ID…"
                       value={q}
-                      onChange={(e) => filter({ q: val(e) })}
+                      onChange={(e) => filter({ q: e.target.value })}
                     />
                   </label>
                   <select
                     aria-label="Assignee"
                     value={owner}
-                    onChange={(e) => filter({ owner: val(e) })}
+                    onChange={(e) => filter({ owner: e.target.value })}
                   >
                     <option value="">Assignee</option>
-                    {(personal ? s.users : members).map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
+                    {people(personal ? s.users : members)}
                   </select>
                   <select
                     aria-label="Priority"
                     value={pr}
-                    onChange={(e) => filter({ priority: val(e) })}
+                    onChange={(e) => filter({ priority: e.target.value })}
                   >
                     <option value="">Priority</option>
                     {opts(priorities)}
@@ -1569,7 +1558,7 @@ function App({ initial }) {
                     aria-label="Due date"
                     value={due}
                     onChange={(e) => {
-                      filter({ day: "", due: val(e) });
+                      filter({ day: "", due: e.target.value });
                     }}
                   >
                     <option value="">Due date</option>
@@ -1864,7 +1853,7 @@ function App({ initial }) {
                   aria-label="AI action"
                   value={mode}
                   onChange={(e) => {
-                    M(val(e));
+                    M(e.target.value);
                     chooseTask(0);
                     A("");
                   }}
@@ -1887,7 +1876,7 @@ function App({ initial }) {
                   aria-label="Task context"
                   value={contextTask}
                   onChange={(e) => {
-                    chooseTask(Number(val(e)));
+                    chooseTask(Number(e.target.value));
                     A("");
                   }}
                 >
@@ -1992,7 +1981,6 @@ function App({ initial }) {
                     act,
                     user,
                     avatar,
-                    opts,
                     events,
                     busy,
                     api,
@@ -2106,15 +2094,10 @@ function App({ initial }) {
                         disabled={busy}
                         value={t.status}
                         onChange={(e) =>
-                          act("status", { ...ref, status: val(e) })
+                          act("status", { ...ref, status: e.target.value })
                         }
                       >
-                        {opts([
-                          "To do",
-                          "In progress",
-                          ...(p.details.stages || []),
-                          "Done",
-                        ])}
+                        {opts(workflowStages(p.details.stages || []))}
                       </select>
                     ) : (
                       <b>{t.status}</b>
