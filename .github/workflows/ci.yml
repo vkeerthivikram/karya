@@ -115,13 +115,17 @@ jobs:
           gcloud auth configure-docker "$registry" --quiet
           repo="$registry/$PROJECT/karya/api"
           docker tag karya:release "$repo:$GITHUB_SHA"
-          docker push "$repo:$GITHUB_SHA"
-          image=$(docker inspect --format '{{index .RepoDigests 0}}' "$repo:$GITHUB_SHA")
-          [[ "$image" == "$repo@sha256:"* ]]
+          docker push "$repo:$GITHUB_SHA" | tee "$RUNNER_TEMP/karya-push.log"
+          digest=$(awk '$2 == "digest:" {print $3}' "$RUNNER_TEMP/karya-push.log")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Missing or invalid push digest" >&2; exit 1; }
+          image=$(gcloud artifacts docker images describe "$repo:$GITHUB_SHA" \
+            --project="$PROJECT" --format='value(image_summary.fully_qualified_digest)')
+          [[ "$image" == "$repo@$digest" ]] || { echo "Registry and push digests differ" >&2; exit 1; }
           echo "ref=$image" >> "$GITHUB_OUTPUT"
           echo "Image: $image" >> "$GITHUB_STEP_SUMMARY"
       - name: Migrate Neon and provision restricted runtime access
         env:
+          SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
           NEON_MIGRATION_URL: ${{ secrets.NEON_MIGRATION_URL }}
           RESEND_KEY: ${{ secrets.RESEND_KEY }}
           PUBLISH_MAIL: ${{ inputs.mode == 'prepare' || inputs.rotate_mail }}
