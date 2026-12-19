@@ -5,73 +5,95 @@ import { LaneCards } from "./client";
 import { CalendarRange, TriangleAlert } from "lucide-react";
 export function ProjectEdit({ project: p, act, local }) {
   const d = p.details || {};
+  const [opened, setOpened] = useState(false);
   return (
-    <details className="featurePanel">
+    <details
+      className="featurePanel"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setOpened(true);
+      }}
+    >
       <summary>Project settings</summary>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const data = values(e);
-          act("project-edit", {
-            ...data,
-            due: data.due ? Date.parse(String(data.due)) / 1000 : 0,
-            archived: !!data.archived,
-            project: p.id,
-          });
-        }}
-      >
-        <label>
-          Project name
-          <input required name="title" defaultValue={p.name} maxLength={180} />
-        </label>
-        <label>
-          Description
-          <textarea name="body" defaultValue={d.body} />
-        </label>
-        <label>
-          Deadline
-          <input
-            type="datetime-local"
-            name="due"
-            defaultValue={d.due ? local(d.due) : ""}
-          />
-        </label>
-        <label>
-          Milestones
-          <textarea
-            name="milestones"
-            defaultValue={d.milestones}
-            placeholder="One milestone per line"
-          />
-        </label>
-        <label>
-          Additional stages
-          <input
-            name="workflow"
-            defaultValue={d.stages?.join(", ")}
-            placeholder="Review, Testing"
-          />
-        </label>
-        <label>
-          <input type="checkbox" name="archived" defaultChecked={d.archived} />
-          Archive project and pause reminders
-        </label>
-        <button className="primary">Save project</button>
-      </form>
+      {opened && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = values(e);
+            act("project-edit", {
+              ...data,
+              due: data.due ? Date.parse(String(data.due)) / 1000 : 0,
+              archived: !!data.archived,
+              project: p.id,
+            });
+          }}
+        >
+          <label>
+            Project name
+            <input
+              required
+              name="title"
+              defaultValue={p.name}
+              maxLength={180}
+            />
+          </label>
+          <label>
+            Description
+            <textarea name="body" defaultValue={d.body} />
+          </label>
+          <label>
+            Deadline
+            <input
+              type="datetime-local"
+              name="due"
+              defaultValue={d.due ? local(d.due) : ""}
+            />
+          </label>
+          <label>
+            Milestones
+            <textarea
+              name="milestones"
+              defaultValue={d.milestones}
+              placeholder="One milestone per line"
+            />
+          </label>
+          <label>
+            Additional stages
+            <input
+              name="workflow"
+              defaultValue={d.stages?.join(", ")}
+              placeholder="Review, Testing"
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              name="archived"
+              defaultChecked={d.archived}
+            />
+            Archive project and pause reminders
+          </label>
+          <button className="primary">Save project</button>
+        </form>
+      )}
     </details>
   );
 }
-export function Timeline({ tasks, project, date, T }) {
-  const sorted = tasks.slice().sort((a, b) => a.due - b.due);
-  const first =
-    Math.min(Date.now() / 1000, ...tasks.map((t) => t.details.start || t.due)) -
-    86400;
-  const last =
-    Math.max(
-      Date.now() / 1000,
-      ...tasks.map((t) => t.due),
-      project.details.due || 0,
-    ) + 86400;
+export function Timeline({ tasks, project, date, T, paging }) {
+  const sorted = tasks.slice(0, paging?.size).sort((a, b) => a.due - b.due);
+  // Spreading a large project into Math.min/max can exceed the argument limit.
+  let earliest = Date.now() / 1000;
+  let latest = Math.max(earliest, project.details.due || 0);
+  if (paging) {
+    earliest = Math.min(earliest, paging.first ?? earliest);
+    latest = Math.max(latest, paging.last ?? latest);
+  } else {
+    for (const t of tasks) {
+      earliest = Math.min(earliest, t.details.start || t.due);
+      latest = Math.max(latest, t.due);
+    }
+  }
+  const first = earliest - 86400;
+  const last = latest + 86400;
   const pos = (n) => (100 * (n - first)) / (last - first);
   return (
     <section className="featurePanel timeline">
@@ -87,6 +109,7 @@ export function Timeline({ tasks, project, date, T }) {
       <LaneCards
         rows
         items={sorted}
+        paging={paging}
         more={null}
         card={(t) => (
           <button key={t.id} onClick={() => T(t)}>
@@ -108,32 +131,48 @@ export function Timeline({ tasks, project, date, T }) {
     </section>
   );
 }
-export function Insights({ s, tasks, members, project }) {
-  const open = tasks.filter((t) => t.status !== "Done");
-  const unfinished = new Set(open.map((t) => t.id));
+
+let shortWeekday: Intl.DateTimeFormat;
+
+export function Insights({ s, tasks, members, project, overview = null }) {
+  const unfinished = new Set<number>();
   const assigned = new Map<number, number>();
-  for (const t of open) assigned.set(t.owner, (assigned.get(t.owner) || 0) + 1);
-  const risks = open.filter(
-    (t) =>
-      t.due < Date.now() / 1000 + 86400 || unfinished.has(t.details.blocked),
-  );
+  if (!overview)
+    for (const t of tasks) {
+      if (t.status === "Done") continue;
+      unfinished.add(t.id);
+      assigned.set(t.owner, (assigned.get(t.owner) || 0) + 1);
+    }
+  const today = new Date();
+  const cutoff = today.getTime() / 1000 + 86400;
+  const risks = overview
+    ? tasks.filter((t) => overview.risks.includes(t.id))
+    : tasks.filter(
+        (t) =>
+          t.status !== "Done" &&
+          (t.due < cutoff || unfinished.has(t.details.blocked)),
+      );
   const counts = members.map((m) => ({
     ...m,
-    count: assigned.get(m.id) || 0,
+    count: (overview ? overview.assigned[m.id] : assigned.get(m.id)) ?? 0,
   }));
+  const completions = new Map<string, number>();
+  for (const e of s.events) {
+    if (e.action !== "status Done" || (project && e.project !== project.id))
+      continue;
+    const key = new Date(e.at * 1000).toDateString();
+    completions.set(key, (completions.get(key) || 0) + 1);
+  }
+  shortWeekday ??= new Intl.DateTimeFormat(undefined, { weekday: "short" });
   const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
+    const d = new Date(today);
     d.setDate(d.getDate() + i - 6);
     return {
-      day: d.toLocaleDateString(undefined, { weekday: "short" }),
-      n: s.events.filter(
-        (e) =>
-          (!project || e.project === project.id) &&
-          e.action === "status Done" &&
-          new Date(e.at * 1000).toDateString() === d.toDateString(),
-      ).length,
+      day: shortWeekday.format(d),
+      n: completions.get(d.toDateString()) || 0,
     };
   });
+  const peak = Math.max(1, ...days.map((d) => d.n));
   return (
     <div className="insightGrid">
       <div className="featurePanel">
@@ -161,10 +200,7 @@ export function Insights({ s, tasks, members, project }) {
               <small>{x.n}</small>
               <span
                 style={{
-                  height: Math.max(
-                    2,
-                    (60 * x.n) / Math.max(1, ...days.map((d) => d.n)),
-                  ),
+                  height: Math.max(2, (60 * x.n) / peak),
                 }}
               />
               <small>{x.day}</small>
@@ -176,7 +212,7 @@ export function Insights({ s, tasks, members, project }) {
       <div className="featurePanel">
         <h2>
           <TriangleAlert />
-          Needs attention · {risks.length}
+          Needs attention · {overview?.risk_count ?? risks.length}
         </h2>
         {!risks.length && (
           <p>No open deadlines within a day or unresolved blockers.</p>
@@ -191,66 +227,76 @@ export function Insights({ s, tasks, members, project }) {
   );
 }
 export function Batch({ tasks, members, act, busy }) {
+  const [opened, setOpened] = useState(false);
   const [ids, select] = useState<number[]>([]),
     [action, setAction] = useState("assign");
   const chosen = tasks.filter((t) => ids.includes(t.id));
   return (
-    <details className="featurePanel">
+    <details
+      className="featurePanel"
+      onToggle={(e) => {
+        if (e.currentTarget.open) setOpened(true);
+      }}
+    >
       <summary>Bulk edit · {chosen.length} selected</summary>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (action === "archive" && !confirm("Archive selected tasks?"))
-            return;
-          if (
-            await act("bulk", {
-              ...values(e),
-              items: chosen.map((t) => ({ id: t.id, version: t.version })),
-            })
-          )
-            select([]);
-        }}
-      >
-        <div className="inlineActions">
-          <select
-            name="action"
-            aria-label="Bulk action"
-            value={action}
-            onChange={(e) => setAction(e.target.value)}
-          >
-            <option value="assign">Assign</option>
-            <option value="priority">Priority</option>
-            <option value="status">Progress</option>
-            <option value="archive">Archive</option>
-          </select>
-          {action === "assign" && (
-            <select name="owner">{people(members)}</select>
-          )}
-          {action === "priority" && (
-            <select name="priority">{opts(priorities)}</select>
-          )}
-          {action === "status" && <select name="status">{opts(stages)}</select>}
-          <button className="primary" disabled={!chosen.length || busy}>
-            Apply changes
-          </button>
-        </div>
-        {tasks.slice(0, 100).map((t) => (
-          <label key={t.id}>
-            <input
-              type="checkbox"
-              checked={ids.includes(t.id)}
-              onChange={() =>
-                select(
-                  ids.includes(t.id)
-                    ? ids.filter((x) => x !== t.id)
-                    : [...ids, t.id],
-                )
-              }
-            />
-            {t.title}
-          </label>
-        ))}
-      </form>
+      {opened && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (action === "archive" && !confirm("Archive selected tasks?"))
+              return;
+            if (
+              await act("bulk", {
+                ...values(e),
+                items: chosen.map((t) => ({ id: t.id, version: t.version })),
+              })
+            )
+              select([]);
+          }}
+        >
+          <div className="inlineActions">
+            <select
+              name="action"
+              aria-label="Bulk action"
+              value={action}
+              onChange={(e) => setAction(e.target.value)}
+            >
+              <option value="assign">Assign</option>
+              <option value="priority">Priority</option>
+              <option value="status">Progress</option>
+              <option value="archive">Archive</option>
+            </select>
+            {action === "assign" && (
+              <select name="owner">{people(members)}</select>
+            )}
+            {action === "priority" && (
+              <select name="priority">{opts(priorities)}</select>
+            )}
+            {action === "status" && (
+              <select name="status">{opts(stages)}</select>
+            )}
+            <button className="primary" disabled={!chosen.length || busy}>
+              Apply changes
+            </button>
+          </div>
+          {tasks.slice(0, 100).map((t) => (
+            <label key={t.id}>
+              <input
+                type="checkbox"
+                checked={ids.includes(t.id)}
+                onChange={() =>
+                  select(
+                    ids.includes(t.id)
+                      ? ids.filter((x) => x !== t.id)
+                      : [...ids, t.id],
+                  )
+                }
+              />
+              {t.title}
+            </label>
+          ))}
+        </form>
+      )}
     </details>
   );
 }

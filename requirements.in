@@ -1,4 +1,5 @@
 fastapi
+anyio
 uvicorn
 sqlalchemy
 alembic

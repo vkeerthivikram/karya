@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Schema } from "./client";
 import { Search, Folder, CircleCheck, CornerDownLeft } from "lucide-react";
+
+const searchTerm = (query: string) =>
+  query
+    .trim()
+    .toLowerCase()
+    .replace(/^#(?=\d)/, "k-");
 
 export function QuickOpen({
   pages,
   projects,
   tasks,
+  api,
+  userId,
+  revision,
   closedProjects,
   nav,
   openTask,
@@ -13,25 +24,38 @@ export function QuickOpen({
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
+  const term = searchTerm(query);
+  const [requested, request] = useState<string | null>(null);
+  const [enter, setEnter] = useState(false);
+  const remote = !tasks;
+  useEffect(() => {
+    if (!remote || requested === term) return;
+    const timer = setTimeout(() => request(term), 80);
+    return () => clearTimeout(timer);
+  }, [remote, term, requested]);
+  const matches = useQuery<Schema["QuickHit"][]>({
+    queryKey: ["quick", userId, revision, term],
+    enabled: remote && requested === term,
+    staleTime: 30000,
+    queryFn: ({ signal }) =>
+      api("quick", { query: term }, true, "", "index", { signal }),
+  });
+  const waiting = remote && matches.isPending;
   const items = useMemo(() => {
-    const term = query
-      .trim()
-      .toLowerCase()
-      .replace(/^#(?=\d)/, "k-");
-    const matches = (title, info) =>
+    const includes = (title, info) =>
       !term || (title + " " + info).toLowerCase().includes(term);
     const results = [];
     const limit = 60;
     for (const [name, Icon] of pages) {
       const title = name === "All dates" ? "Calendar" : name;
-      if (matches(title, "Workspace"))
+      if (includes(title, "Workspace"))
         results.push({ Icon, title, info: "Workspace", run: () => nav(name) });
       if (results.length === limit) return results;
     }
     const names = new Map();
     for (const p of projects) {
       names.set(p.id, p.name);
-      if (matches(p.name, "Project"))
+      if (includes(p.name, "Project"))
         results.push({
           Icon: Folder,
           title: p.name,
@@ -40,10 +64,11 @@ export function QuickOpen({
         });
       if (results.length === limit) return results;
     }
-    for (const t of tasks) {
-      if (t.archived || closedProjects.has(t.project)) continue;
+    for (const t of tasks ?? matches.data ?? []) {
+      if (t.archived || !names.has(t.project) || closedProjects.has(t.project))
+        continue;
       const info = "K-" + t.id + " · " + names.get(t.project);
-      if (matches(t.title, info))
+      if (includes(t.title, info))
         results.push({
           Icon: CircleCheck,
           title: t.title,
@@ -53,7 +78,16 @@ export function QuickOpen({
       if (results.length === limit) break;
     }
     return results;
-  }, [query, pages, projects, tasks, closedProjects, nav, openTask]);
+  }, [
+    term,
+    pages,
+    projects,
+    tasks,
+    matches.data,
+    closedProjects,
+    nav,
+    openTask,
+  ]);
   useEffect(() => {
     const el = dialog.current;
     el.showModal();
@@ -71,6 +105,14 @@ export function QuickOpen({
       item.run();
     }
   }
+  // A fast Enter should work even when the matching row isn't on this
+  // page. A later keystroke or closing the dialog cancels that intent.
+  useEffect(() => {
+    if (enter && !waiting) {
+      setEnter(false);
+      choose(items[index]);
+    }
+  }, [enter, waiting, items, index]);
   return (
     <dialog
       ref={dialog}
@@ -93,6 +135,10 @@ export function QuickOpen({
             placeholder="Find tasks, projects or pages…"
             value={query}
             onChange={(e) => {
+              setEnter(false);
+              // Pasted titles and IDs are already complete queries.
+              if (Math.abs(e.target.value.length - query.length) > 1)
+                request(searchTerm(e.target.value));
               setQuery(e.target.value);
               setIndex(0);
             }}
@@ -100,7 +146,10 @@ export function QuickOpen({
               if (e.nativeEvent.isComposing) return;
               if (e.key === "Enter") {
                 e.preventDefault();
-                choose(items[index]);
+                if (!items[index] && waiting) {
+                  request(term);
+                  setEnter(true);
+                } else choose(items[index]);
               }
               if (items.length && ["ArrowUp", "ArrowDown"].includes(e.key)) {
                 e.preventDefault();
@@ -130,7 +179,11 @@ export function QuickOpen({
             </button>
           ))}
         </div>
-        {!items.length && (
+        {waiting && <p role="status">Searching tasks…</p>}
+        {remote && matches.isError && (
+          <button onClick={() => matches.refetch()}>Retry task search</button>
+        )}
+        {!items.length && !waiting && !(remote && matches.isError) && (
           <p role="status">No matches. Try a task ID or a shorter name.</p>
         )}
         <div className="quickHint">

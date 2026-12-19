@@ -228,6 +228,7 @@ def register(browser, user):
         ]:
             page.get_by_role("link", name=panel, exact=True).click()
             assert page.locator(".settingPanel:visible").count() == 1
+            assert page.locator(".settingPanel").count() == 1
         page.get_by_role("link", name="Dashboard").click()
         page.locator(".glance").wait_for()
         assert page.evaluate("document.body.scrollWidth<=innerWidth")
@@ -743,6 +744,15 @@ try:
         admin_page.locator(".card").first.wait_for()
         assert req(root)["projects"][0]["manager"] == req(root)["me"]["id"]
         req(lead, expected=401)
+        # Ownership only needs membership data, while Audit must still link to tasks.
+        with admin_page.expect_response(lambda r: r.url.endswith("/api/state")) as state:
+            admin_page.goto(url + "/admin/ownership")
+        assert state.value.request.headers["x-karya-view"] == "summary"
+        assert state.value.json()["tasks"] == []
+        admin_page.locator(".settingPanel .row", has_text=f"Project #{pid}").wait_for()
+        assert not admin_page.get_by_role("button", name="Transfer to").count()
+        admin_page.get_by_role("link", name="Audit log", exact=True).click()
+        admin_page.locator(f'.settingPanel a[href="/tasks/{t}"]').first.wait_for()
         print(
             "Departing manager suspension, automatic admin takeover and session revocation passed"
         )

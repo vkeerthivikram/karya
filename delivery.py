@@ -1,4 +1,5 @@
 import os, logging, httpx, secrets
+from functools import cache
 from models import MailJob
 from models import Config, User, Task, Event, Member, Project, Session, now
 from fastapi import HTTPException
@@ -159,16 +160,24 @@ def dispatch(limit=50):
     enqueue(now())
 
 
+@cache
+def _queue_client():
+    # Reuse the transport across requests in this worker. Local deliveries
+    # never need Google credentials or a connection to the queue.
+    from google.cloud import tasks_v2
+
+    return tasks_v2.CloudTasksClient()
+
+
 def enqueue(at):
     if smtp_transport is not None or not at:
         return
     at = min(at, now() + 27 * 86400)
     try:
-        from google.cloud import tasks_v2
         from google.protobuf.timestamp_pb2 import Timestamp
 
         url = os.environ["SERVICE_URL"]
-        tasks_v2.CloudTasksClient().create_task(
+        _queue_client().create_task(
             parent=os.environ["QUEUE"],
             task={
                 "schedule_time": Timestamp(seconds=max(now() + 1, at)),
@@ -190,12 +199,12 @@ def enqueue(at):
 def process(s, t):
     n = now()
     c = s.get(Config, 1)
-    t.wake = None
     if (
         t.archived
         or s.get(Project, t.project).details.get("archived")
         or t.status == "Done"
     ):
+        t.wake = None
         return
     base = f"task-{t.id}-{t.version}-"
     if n < t.due:

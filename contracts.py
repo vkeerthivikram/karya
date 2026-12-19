@@ -1,9 +1,12 @@
 """Stable public contracts. No credentials or private ORM fields are returned."""
 
-from pydantic import BaseModel, ConfigDict, create_model
+from typing import Annotated, NamedTuple, NotRequired, TypedDict
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 
-class TaskView(BaseModel):
+# High-volume responses already contain mappings projected by SQL.
+# Validate those keys directly and keep compact pages free of defaults.
+class TaskView(TypedDict):
     id: int
     project: int
     owner: int
@@ -17,12 +20,41 @@ class TaskView(BaseModel):
     archived: str
     rank: int
     details: dict
-    body: str | None = None
-    manual: int = 0
-    wake: int | None = None
+    body: NotRequired[str | None]
+    manual: NotRequired[Annotated[int, Field(json_schema_extra={"default": 0})]]
+    wake: NotRequired[int | None]
 
 
-class Activity(BaseModel):
+class RelatedTask(BaseModel):
+    id: int
+    title: str | None
+    status: str
+    parent: int | None
+    creator: int
+
+
+class NoteView(BaseModel):
+    id: int
+    task: int
+    author: int
+    at: int
+    reply: int | None
+    body: str
+    filename: str
+
+
+class FocusedTask(TaskView):
+    related: list[RelatedTask]
+    notes: list[NoteView]
+
+
+class QuickHit(BaseModel):
+    id: int
+    project: int
+    title: str | None
+
+
+class Activity(TypedDict):
     id: int
     at: int
     action: str
@@ -33,40 +65,139 @@ class Activity(BaseModel):
     state: str
 
 
-class Person(BaseModel):
+class Person(TypedDict):
     id: int
     name: str | None
     role: str
     capacity: int
-    email: str | None = None
+    email: NotRequired[str | None]
 
 
-class ProjectView(BaseModel):
+class ProjectView(TypedDict):
     id: int
     name: str | None
     manager: int
     details: dict
 
 
-class Membership(BaseModel):
+class Membership(TypedDict):
     user: int
     project: int
     active: bool
     pending: str
 
 
+class ScheduleRow(NamedTuple):
+    """Fields shared by the date views, workload and progress reports."""
+
+    id: int
+    project: int
+    version: int
+    rank: int
+    title: str | None
+    status: str
+    priority: str
+    due: int
+    owner: int
+    creator: int
+    parent: int | None
+    archived: str
+    start: int | None
+    blocked: int | None
+
+
+class ContextRow(NamedTuple):
+    """Only fields needed to choose tasks and evaluate assistant actions."""
+
+    id: int
+    rank: int
+    title: str | None
+    owner: int
+    creator: int
+    parent: int | None
+    status: str
+
+
 class Page(BaseModel):
     tasks: list[TaskView]
     more: int | None = None
+    schedule: list[ScheduleRow] | None = None
+    context: list[ContextRow] | None = None
+    children: dict[int, tuple[int, int]] | None = None
+
+
+class TaskTemplate(BaseModel):
+    id: int
+    title: str | None
+    rank: int
+    body: str | None
+    priority: str
+    details: dict
+
+
+class Choices(BaseModel):
+    items: list[tuple[int, int, str | None]]
+    more: int | None
+    templates: list[TaskTemplate] | None = None
+
+
+class Window(BaseModel):
+    total: int
+    done: int
+    size: int
+
+
+class Timeline(Window):
+    first: int | None
+    last: int | None
+
+
+class Calendar(Window):
+    bounds: list[int]
+    days: list[int]
+
+
+class Overview(Window):
+    todo: int
+    at: int
+    next_change: int | None
+    assigned: dict[int, int]
+    week: list[int]
+    overdue: int
+    risks: list[int]
+    risk_count: int
+    mine: int | None = None
+    day: tuple[int, int] | None = None
 
 
 class Lane(BaseModel):
     tasks: list[TaskView]
     total: int
     next: str | None
+    children: dict[int, tuple[int, int]] | None = None
+
+
+class Listing(BaseModel):
+    page: int
+    total: int
+    done: int
+
+
+class Refill(BaseModel):
+    tasks: list[TaskView]
+    listing: Listing
+    children: dict[int, tuple[int, int]]
+
+
+class WebConfig(BaseModel):
+    workstation: bool
+    apiKey: str | None
+    authDomain: str | None
+    projectId: str | None
 
 
 class Workspace(Page):
+    bootstrap: WebConfig | None = None
     me: Person
     preferences: dict
     revision: int
@@ -76,13 +207,18 @@ class Workspace(Page):
     projects: list[ProjectView]
     settings: dict | None
     events: list[Activity]
-    children: dict[int, tuple[int,int]] | None = None
+    timeline: Timeline | None = None
+    archive: Window | None = None
+    overview: Overview | None = None
+    calendar: Calendar | None = None
     board: dict[str, Lane] | None = None
+    listing: Listing | None = None
 
 
 class Pending(BaseModel):
     model_config = ConfigDict(extra="forbid")
     me: Person
+    bootstrap: WebConfig | None = None
 
 
 class Ack(BaseModel):
@@ -94,6 +230,10 @@ class Ack(BaseModel):
     events: list[Activity] | None = None
     revision: int | None = None
     base: int | None = None
+    refill: Refill | None = None
+    ordered: Lane | None = None
+    project: ProjectView | None = None
+    membership: Membership | None = None
 
 
 class Answer(BaseModel):

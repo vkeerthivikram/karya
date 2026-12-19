@@ -1,5 +1,9 @@
 # Karya PostgreSQL benchmark
 
+The [latest workflow benchmarks](workflow-performance.md) cover 15 routes, committed saves and larger workspaces.
+
+See the [19 December follow-up](regression-performance.md) for bulk archive, home, board interactions and a repeat of the 15-route benchmark against `ac85e46`.
+
 18 December 2026 · Baseline `df07b2e` · [Benchmark script](../tools/benchmark.py)
 
 Across 15 direct visits at 1,500 tasks, the sum of the six-trial medians fell from 3,775.5 ms to 1,516.5 ms (2.49×). This gives each route equal weight. It does not estimate the duration of a typical session. The largest improvement in a single interaction was a 1,498-link dependency edit, from 1,141 to 92 ms. The app did not reach 100×.

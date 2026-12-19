@@ -49,6 +49,12 @@
 .app .discussion textarea {
   max-width: 100%;
 }
+/* These native selects fill a known column. Measuring every task title to
+   find the widest option can block the first paint of a large project. */
+.app select.taskTitles {
+  width: 100%;
+  contain: size;
+}
 .app .featurePanel pre {
   font-size: 12px;
   overflow: auto;

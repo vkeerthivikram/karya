@@ -325,9 +325,6 @@
   color: inherit;
   overscroll-behavior: contain;
 }
-.app:has(.shade) main {
-  pointer-events: none;
-}
 body:has(.shade) {
   overflow: hidden;
 }
@@ -727,6 +724,20 @@ a.routeLink,
 .routeError a {
   color: var(--green);
   font-weight: 600;
+}
+/* Keep long directories searchable and keyboard accessible while avoiding
+   layout and painting for controls well below the visible area. */
+.app .settingPanel > .row:nth-child(n + 30),
+.app .projectLink:nth-child(n + 30),
+.app aside > a.routeLink:nth-child(n + 40) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1lh;
+}
+.app aside > a.routeLink:nth-child(n + 40) {
+  contain-intrinsic-block-size: auto 25px;
+}
+.app .settingPanel > .row:nth-child(n + 30) {
+  contain-intrinsic-block-size: auto 38px;
 }
 .app .projectLink:hover {
   background: var(--soft);

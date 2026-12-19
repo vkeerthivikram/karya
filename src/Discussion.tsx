@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Paperclip, MessageSquare, Archive, Copy, Trash2 } from "lucide-react";
 function encode(file: File) {
@@ -19,15 +19,24 @@ export default function Discussion({
   reference,
   busy,
 }) {
-  const [rows, set] = useState<any[]>([]),
+  const [rows, set] = useState<any[]>(t.notes ?? []),
     [message, err] = useState(""),
     [reply, respond] = useState(0),
     [uploading, wait] = useState(false);
+  const commentBodies = useMemo(() => {
+    const bodies = new Map<number, string>();
+    for (const row of rows) bodies.set(row.id, row.body);
+    return bodies;
+  }, [rows]);
   useEffect(() => {
+    if (t.notes) {
+      set(t.notes);
+      return;
+    }
     let live = true;
     api("notes/" + t.id)
       .then((x) => {
-        if (live) set(x);
+        if (live) set((prev) => (!prev.length && !x.length ? prev : x));
       })
       .catch((e) => {
         if (live) err(e.message);
@@ -35,7 +44,7 @@ export default function Discussion({
     return () => {
       live = false;
     };
-  }, [t.id, s.revision]);
+  }, [t.id, t.notes, s.discussionRevision ?? s.revision]);
   async function submit(e) {
     e.preventDefault();
     const form = e.currentTarget,
@@ -160,8 +169,7 @@ export default function Discussion({
           <small>{new Date(row.at * 1000).toLocaleString()}</small>
           {row.reply && (
             <blockquote>
-              {rows.find((x) => x.id === row.reply)?.body ||
-                "Comment " + row.reply}
+              {commentBodies.get(row.reply) || "Comment " + row.reply}
             </blockquote>
           )}
           <p>{row.body}</p>

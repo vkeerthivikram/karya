@@ -1,11 +1,30 @@
-import { values, priorities, stages, workflowStages, opts, people } from "./forms";
+import {
+  calendarMonth,
+  catalogFilter,
+  coversFilter,
+  filterText,
+  coveredDay,
+  datesExpired,
+  requestState,
+  scopeFor,
+} from "./start";
+import {
+  values,
+  priorities,
+  stages,
+  workflowStages,
+  opts,
+  people,
+} from "./forms";
 import {
   cache,
   Boundary,
   LaneCards,
+  expandSchedule,
   merge,
-  scopeFor,
   order,
+  returnToBoard,
+  staysOnPage,
   validate,
   type Schema,
   type Command,
@@ -18,6 +37,7 @@ import { panels, pathFor, RouteError, useWorkspaceRoute } from "./routes";
 import WorkspaceSettings from "./WorkspaceSettings";
 import React, { useState as use, useEffect } from "react";
 import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import {
   ArrowRight,
   Archive,
@@ -49,27 +69,35 @@ import {
 } from "lucide-react";
 import { LocalLogin } from "./LocalLogin";
 
-let cloud: typeof import("./login");
-import "./style.css";
-import "./features.css";
-import { Metadata, Properties } from "./TaskFields";
-const Discussion = React.lazy(() => import("./Discussion"));
+const CloudLogin = React.lazy(() =>
+  import("./login").then(({ Login }) => ({ default: Login })),
+);
+import { Metadata, Properties, TaskContext } from "./TaskFields";
+import Discussion from "./Discussion";
 import { Timeline, ProjectEdit, Insights, Batch, Plan } from "./Views";
 
-import "./entrance.css";
-import "./workspace.css";
-import "./interior.css";
-import "./rose.css";
 import { MonthPreview } from "./MonthPreview";
 import { QuickOpen } from "./QuickOpen";
 import { Brand, AuthShell, ThemeButton } from "./AuthShell";
-const dateFormat = new Intl.DateTimeFormat("en-US", {
+function formatter(
+  locale: string | undefined,
+  options: Intl.DateTimeFormatOptions,
+) {
+  let format: Intl.DateTimeFormat;
+  return (value: Date | number) =>
+    (format ??= new Intl.DateTimeFormat(locale, options)).format(value);
+}
+const dateFormat = formatter("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
 });
-const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
-const date = (n: number) => dateFormat.format(n * 1000);
+const weekday = formatter("en-GB", { weekday: "short" });
+const deadlineTime = formatter(undefined, {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const date = (n: number) => dateFormat(n * 1000);
 const dayKey = (n: number) => new Date(n * 1000).toDateString();
 const countLabel = (n: number, name: string) =>
   n + " " + name + (n === 1 ? "" : "s");
@@ -78,6 +106,9 @@ const local = (n) =>
     .toISOString()
     .slice(0, 16);
 const now = () => Math.floor(Date.now() / 1000);
+function focusClose(button: HTMLButtonElement | null) {
+  button?.focus({ preventScroll: true });
+}
 let config: any;
 let signedIn = false;
 const sessionChannel =
@@ -85,12 +116,15 @@ const sessionChannel =
     ? new BroadcastChannel("karya-session")
     : null;
 sessionChannel?.addEventListener("message", () => location.reload());
+type InitialRead = { response: Response; body: unknown };
+type ReadOptions = { started?: InitialRead; signal?: AbortSignal };
 async function api(
   path: "state",
   data?: undefined,
   retry?: boolean,
   key?: string,
   scope?: string,
+  options?: ReadOptions,
 ): Promise<Schema["Workspace"] | Schema["Pending"]>;
 async function api(path: "version"): Promise<{ revision: number }>;
 async function api<T = unknown>(
@@ -99,6 +133,7 @@ async function api<T = unknown>(
   retry?: boolean,
   key?: string,
   scope?: string,
+  options?: ReadOptions,
 ): Promise<T>;
 async function api<T>(
   path: string,
@@ -106,22 +141,35 @@ async function api<T>(
   retry = true,
   key = "",
   scope = "index",
+  options: ReadOptions = {},
 ): Promise<T> {
-  const r = await fetch("/api/" + path, {
-    signal: AbortSignal.timeout(60000),
-    method: data ? (path.startsWith("tasks/") ? "PATCH" : "POST") : "GET",
-    credentials: "same-origin",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Karya": "1",
-      ...(key ? { "Idempotency-Key": key } : {}),
-      ...(path === "state"
-        ? { "X-Karya-View": scope.replace(/^index(?=:|$)/, "catalog") }
-        : {}),
-    },
-    body: data ? JSON.stringify(data) : undefined,
-  });
-  const x = await r.json();
+  const timeout = AbortSignal.timeout(60000);
+  const signal = options.signal
+    ? AbortSignal.any([options.signal, timeout])
+    : timeout;
+  const r = await (path === "state"
+    ? (options.started?.response ?? requestState(scope, signal))
+    : fetch("/api/" + path, {
+        signal,
+        method: data ? (path.startsWith("tasks/") ? "PATCH" : "POST") : "GET",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Karya": "1",
+          ...(path.startsWith("tasks?") && catalogFilter(scope)
+            ? { "X-Karya-Filter": catalogFilter(scope) }
+            : {}),
+          ...((path === "do/bulk" && scope.startsWith("list:")) ||
+          ((path === "do/project-edit" || path === "do/request") &&
+            scope.startsWith("team:")) ||
+          (path === "do/order" && scope.startsWith("board:"))
+            ? { "X-Karya-View": scope }
+            : {}),
+          ...(key ? { "Idempotency-Key": key } : {}),
+        },
+        body: data ? JSON.stringify(data) : undefined,
+      }));
+  const x = options.started ? options.started.body : await r.json();
   if (r.status === 401 && signedIn) {
     signedIn = false;
     location.reload();
@@ -133,7 +181,7 @@ async function api<T>(
       ),
     );
     if (!confirmed) throw Error("Action cancelled.");
-    return api<T>(path, data, false, key, scope);
+    return api<T>(path, data, false, key, scope, { signal: options.signal });
   }
   if (!r.ok)
     throw Object.assign(
@@ -141,21 +189,63 @@ async function api<T>(
       { status: r.status },
     );
   validate(data && path.startsWith("tasks/") ? "do/status" : path, x);
+  if (
+    path === "state" ||
+    path.startsWith("tasks?") ||
+    path.startsWith("projects/")
+  )
+    expandSchedule(x);
   if (path === "state" && x.tasks) {
     x.scope = scope;
-    if (x.board)
-      x.tasks = Object.values(x.board).flatMap((lane: any) => {
-        const tasks = lane.tasks;
+    if (x.overview || x.calendar) x.receivedAt = now();
+    if (scope === "home")
+      x.scope = x.board ? "board:" + x.projects[0].id : "summary";
+    if (x.board) {
+      if (scope.startsWith("task:"))
+        x.focusOnly = new Set(x.tasks.map((task) => task.id));
+      for (const lane of Object.values(x.board) as Schema["Lane"][]) {
+        x.tasks.push(...lane.tasks);
         delete lane.tasks;
-        return tasks;
-      });
-    const pid = scope.split(":")[1];
+      }
+    }
+    const pid = scope.split(":")[1] || (x.context && x.projects[0]?.id);
     while (x.more) {
       const next = await api<Schema["Page"]>(
-        "tasks?compact=true&after=" + x.more + (pid ? "&project=" + pid : ""),
+        "tasks?compact=true&batch=true&after=" +
+          x.more +
+          (pid ? "&project=" + pid : "") +
+          (x.context ? "&context=true" : "") +
+          (scope.startsWith("archive:") ? "&archived_only=true" : "") +
+          (scope.startsWith("schedule") ? "&schedule=true" : ""),
+        undefined,
+        true,
+        "",
+        scope,
+        { signal: options.signal },
       );
       x.tasks.push(...next.tasks);
+      if (next.children) Object.assign((x.children ??= {}), next.children);
+      if (x.context) {
+        if (!next.context) throw Error("Missing assistant context.");
+        x.context.push(...next.context);
+      }
+      if (next.more != null && next.more <= x.more)
+        throw Error("Invalid cursor.");
       x.more = next.more;
+    }
+    if (x.context) {
+      x.context = x.context
+        .map(([id, rank, title, owner, creator, parent, status]) => ({
+          id,
+          rank,
+          title,
+          owner,
+          creator,
+          parent,
+          status,
+          project: Number(pid),
+        }))
+        .sort(order);
     }
     x.tasks.sort(order);
   }
@@ -166,7 +256,9 @@ function SignIn({ ready, confirming = false }) {
   return config.workstation ? (
     <LocalLogin ready={ready} confirming={confirming} />
   ) : (
-    <cloud.Login config={config} ready={ready} confirming={confirming} />
+    <React.Suspense fallback={<p role="status">Opening sign-in…</p>}>
+      <CloudLogin config={config} ready={ready} confirming={confirming} />
+    </React.Suspense>
   );
 }
 
@@ -217,10 +309,14 @@ const pages: any[] = [
   ["AI assistant", Sparkles],
   ["Settings", Settings],
 ];
-function StatusSummary({ tasks }) {
-  const counts = [0, 0, 0];
-  for (const { status } of tasks)
-    counts[status === "To do" ? 0 : status === "Done" ? 2 : 1]++;
+function StatusSummary({ tasks, overview }) {
+  const total = overview?.total ?? tasks.length;
+  const counts = overview
+    ? [overview.todo, total - overview.todo - overview.done, overview.done]
+    : [0, 0, 0];
+  if (!overview)
+    for (const { status } of tasks)
+      counts[status === "To do" ? 0 : status === "Done" ? 2 : 1]++;
   return (
     <div className="summaryLine">
       {stages.map((stage, i) => (
@@ -229,14 +325,14 @@ function StatusSummary({ tasks }) {
           {stage} <b>{counts[i]}</b>
         </span>
       ))}
-      {!!tasks.length && (
+      {!!total && (
         <svg
           className="distribution"
           aria-hidden="true"
-          viewBox={"0 0 " + tasks.length + " 1"}
+          viewBox={"0 0 " + total + " 1"}
           preserveAspectRatio="none"
         >
-          <rect width={tasks.length} height="1" fill="currentColor" />
+          <rect width={total} height="1" fill="currentColor" />
           <rect x={counts[0]} width={counts[1]} height="1" fill="#d68a0f" />
           <rect
             x={counts[0] + counts[1]}
@@ -250,13 +346,14 @@ function StatusSummary({ tasks }) {
   );
 }
 
-function DeadlineWeek({ tasks, selected, select }) {
+function DeadlineWeek({ tasks, selected, select, week }) {
   const counts = new Map<string, number>();
-  for (const t of tasks)
-    if (t.status !== "Done") {
-      const d = dayKey(t.due);
-      counts.set(d, (counts.get(d) || 0) + 1);
-    }
+  if (!week)
+    for (const t of tasks)
+      if (t.status !== "Done") {
+        const d = dayKey(t.due);
+        counts.set(d, (counts.get(d) || 0) + 1);
+      }
   const today = new Date();
   return (
     <div
@@ -268,7 +365,7 @@ function DeadlineWeek({ tasks, selected, select }) {
         const d = new Date(today);
         d.setDate(d.getDate() + i);
         const key = d.toDateString(),
-          count = counts.get(key) || 0;
+          count = week?.[i] ?? counts.get(key) ?? 0;
         return (
           <button
             key={key}
@@ -276,7 +373,7 @@ function DeadlineWeek({ tasks, selected, select }) {
             aria-label={key + ", " + countLabel(count, "open task")}
             onClick={() => select(selected === key ? "" : key)}
           >
-            <span>{i ? weekday.format(d) : "Today"}</span>
+            <span>{i ? weekday(d) : "Today"}</span>
             <b>{d.getDate()}</b>
             <small>{count ? count + " due" : "Free"}</small>
           </button>
@@ -297,26 +394,26 @@ const BoardCard = React.memo(function BoardCard({
   childTotal,
   wasMoved,
   canMove,
+  saving,
   dragging,
   finishDrag,
-  background,
   ownerName,
-  when,
+  today,
   late,
 }: any) {
   const finished =
     childTotal?.[1] ?? childTasks?.filter((a) => a.status === "Done").length;
 
   return (
-    <Link
-      to={"/tasks/" + t.id}
-      state={{ background }}
+    <a
+      href={"/tasks/" + t.id}
       key={t.id}
       className="card routeLink"
       data-task-id={t.id}
       data-moved={wasMoved || undefined}
       draggable={canMove}
       onDragStart={(e) => {
+        if (saving.current) return e.preventDefault();
         dragging.current = t;
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", String(t.id));
@@ -356,11 +453,11 @@ const BoardCard = React.memo(function BoardCard({
       <div>
         <span className={late ? "late" : ""}>
           <CalendarDays />
-          {when}
+          {dayKey(t.due) === today ? "Today" : date(t.due)}
         </span>
         {person(t.owner, ownerName)}
       </div>
-    </Link>
+    </a>
   );
 });
 const person = (i, name) => (
@@ -373,9 +470,75 @@ const person = (i, name) => (
       .slice(0, 2)}
   </span>
 );
+// Keep large project menus intact during drawer edits, drags and saves.
+const ProjectMenu = React.memo(function ProjectMenu({
+  projects,
+  selected,
+  hide,
+}: {
+  projects: Schema["ProjectView"][];
+  selected: number;
+  hide: (show: boolean) => void;
+}) {
+  return projects.map((x) => (
+    <Link
+      to={pathFor("Board", x.id)}
+      key={x.id}
+      className={selected === x.id ? "routeLink sel" : "routeLink"}
+      onClick={() => hide(false)}
+    >
+      <Folder />
+      {x.name}
+    </Link>
+  ));
+});
+
+function titleQuery(
+  user: number,
+  project: number,
+  revision: number,
+  create: boolean,
+) {
+  return {
+    queryKey: ["choices", user, project, revision, create],
+    staleTime: 30000,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const items: Schema["Choices"]["items"] = [];
+      const templates: Schema["TaskTemplate"][] = [];
+      let after = 0;
+      do {
+        const result = await api<Schema["Choices"]>(
+          "choices/" +
+            project +
+            "?after=" +
+            after +
+            (create ? "&templates=true" : ""),
+          undefined,
+          true,
+          "",
+          "index",
+          { signal },
+        );
+        if (result.more !== null && result.more <= after)
+          throw Error("Invalid cursor.");
+        items.push(...result.items);
+        if (create) {
+          if (!result.templates) throw Error("Missing templates.");
+          templates.push(...result.templates);
+        }
+        after = result.more;
+      } while (after);
+      items.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+      templates.sort((a, b) => a.rank - b.rank || a.id - b.id);
+      return { items, templates };
+    },
+  };
+}
+
 function App({ initial }) {
-  const [editing, setEditing] = use(false);
-  const editVersion = React.useRef(0);
+  const [editor, setEditor] = use<{ task: Task; revision: number } | null>(
+    null,
+  );
 
   const dragging = React.useRef(null);
   const [targetLane, setTargetLane] = use("");
@@ -401,7 +564,7 @@ function App({ initial }) {
     [contextTask, chooseTask] = use(0);
   const directory = React.useMemo(
     () => new Map<number, string>((s?.users ?? []).map((u) => [u.id, u.name])),
-    [s],
+    [s?.users],
   );
   const children = React.useMemo(() => {
     const map = new Map<number, any[]>();
@@ -411,12 +574,17 @@ function App({ initial }) {
         map.get(task.parent).push(task);
       }
     return map;
-  }, [s]);
+  }, [s?.tasks]);
   const {
     page,
     panel,
     pid,
     task,
+    detached,
+    openingDirect,
+    focus,
+    focused,
+    loadingFocus,
     error,
     params,
     filter,
@@ -424,50 +592,152 @@ function App({ initial }) {
     loc,
     navigate,
     destination,
-  } = useWorkspaceRoute(s);
-  const background = React.useMemo(
-    () => ({ pathname: loc.pathname, search: loc.search }),
-    [loc.pathname, loc.search],
-  );
+  } = useWorkspaceRoute(s, api);
+  const editing = !!editor && editor.task.id === task?.id;
   const origin = loc.state?.background || loc;
-  const boardScope = scopeFor(origin);
+  const background = React.useMemo(
+    () => ({ pathname: origin.pathname, search: origin.search }),
+    [origin.pathname, origin.search],
+  );
+  const currentKey = React.useRef(loc.key);
+  const [closingKey, setClosingKey] = use<string | null>(null);
+  React.useLayoutEffect(() => {
+    currentKey.current = loc.key;
+    setClosingKey(null);
+  }, [loc.key]);
+  // On sign-in, load the redirect target before resolving a deep link.
+  const authPage = ["/login", "/register"].includes(loc.pathname);
+  const from = authPage && loc.state?.from;
+  const redirect =
+    typeof from === "string" && /^\/(?!\/)[a-zA-Z0-9_/-]*(?:\?.*)?$/.test(from)
+      ? from
+      : null;
+  let boardScope = scopeFor(
+    redirect ? new URL(redirect, location.origin) : origin,
+  );
+  const selectedDay = coveredDay(s, boardScope);
+  if (selectedDay) boardScope = "overview";
+  if (s?.scope !== boardScope && coversFilter(s?.scope, boardScope))
+    boardScope = s.scope;
+  // Reload preserves the background URL. Its first page may omit the open
+  // task, particularly for later lanes and cross-project Quick Open hits.
+  if (
+    task &&
+    loc.state?.background &&
+    s.scope?.startsWith("task:") &&
+    boardScope === "board:" + task.project
+  )
+    boardScope = "task:" + task.id;
   const partial = !!s?.board && Object.values(s.board).some((l: any) => l.next);
-  const needIndex =
-    draft ||
-    editing ||
-    (task &&
-      (task.parent ||
-        task.details.blocked ||
-        s?.children?.[task.id] ||
-        s.scope?.startsWith("index:")));
-  const scope =
-    quick || ((task || boardScope === "summary") && s?.scope === "index")
-      ? "index"
-      : boardScope.startsWith("board:") && needIndex && (partial || !s?.board)
-        ? boardScope.replace("board:", "index:")
-        : boardScope;
-  const detail = useQuery<Task>({
-    queryKey: ["task", s?.me?.id, task?.id, task?.version],
-    enabled: !!task && task.body == null,
-    queryFn: () => api<Task>("tasks/" + task.id),
-    staleTime: 30000,
+  // A complete board already contains the title, labels, custom fields
+  // and dates for every active task. Keep the unfiltered data when typing
+  // or clearing a filter. A board with a cursor still needs the catalog.
+  if (
+    page === "Board" &&
+    s?.board &&
+    !partial &&
+    s.scope === "board:" + pid &&
+    (boardScope === "index:" + pid ||
+      boardScope.startsWith("index:" + pid + ":"))
+  )
+    boardScope = s.scope;
+  // Editors on a partial view need titles, plus template content for drafts.
+  // Keep the current view and its cursors while those load separately.
+  const editorProject = draft?.project ?? task?.project;
+  function needsTitles(project: number) {
+    return (
+      s.scope !== "index" &&
+      s.scope !== "index:" + project &&
+      (!s.board || detached || partial)
+    );
+  }
+  function requestTitles(project: number, create: boolean) {
+    // Start at the click. The editor subscribes to this same request as it
+    // mounts. Opening a read-only drawer still fetches no choices.
+    if (needsTitles(project))
+      void cache.prefetchQuery(
+        titleQuery(s.me.id, project, s.revision, create),
+      );
+  }
+  const choicesOnly = !!(
+    editorProject &&
+    (draft || editing) &&
+    needsTitles(editorProject)
+  );
+  // Keep the choices and version that the user began editing. Refetching
+  // and remounting the form on each activity event loses unsubmitted text.
+  const choices = useQuery({
+    ...titleQuery(
+      s?.me?.id,
+      editorProject,
+      draft?.revision ?? editor?.revision,
+      !!draft,
+    ),
+    enabled: choicesOnly,
   });
+  // The dashboard includes active event links for the Inbox.
+  // Keep a fuller catalog when leaving an editor or clearing a search.
+  if (
+    ["schedule", "overview"].includes(s?.scope) &&
+    ["summary", "activity"].includes(boardScope)
+  )
+    boardScope = s.scope;
+  if (s?.scope === "schedule" && boardScope === "overview")
+    boardScope = "schedule";
+  // These project views already have the same authorized roster and
+  // project-wide progress as Team. Keep the active page (and its cursors)
+  // for Back, and use the smaller Team scope if a new snapshot is needed.
+  const teamScope = "team:" + pid;
+  if (
+    boardScope === teamScope &&
+    !catalogFilter(s?.scope) &&
+    s?.scope?.split(":")[1] === String(pid) &&
+    /^(board|list|timeline|overview|dates|index|schedule):/.test(s.scope)
+  )
+    boardScope = s.scope;
+  if (
+    /^(schedule|context|timeline|overview|dates)/.test(boardScope) &&
+    (s?.scope === "index" || s?.scope === "index:" + boardScope.split(":")[1])
+  )
+    boardScope = s.scope;
+  const scope =
+    s?.scope === "index" &&
+    (task ||
+      boardScope === "summary" ||
+      boardScope === "activity" ||
+      boardScope.startsWith("index:"))
+      ? "index"
+      : boardScope;
+  // Opening an already loaded card needs no read. Keep it in the next
+  // snapshot if another tab changes the board while the drawer is open.
+  const refreshScope =
+    !detached && task && scope === "board:" + task.project
+      ? "task:" + task.id
+      : page === "Team" && !task && !draft && !quick
+        ? teamScope
+        : scope;
   const modal =
-    draft ||
-    (task && task.body == null
-      ? detail.data && { ...detail.data, status: task.status }
-      : task);
+    closingKey === loc.key ? null : draft || (editing ? editor.task : focused);
   const saving = React.useRef(false);
   const attempt = React.useRef<{ payload: string; key: string } | null>(null);
   const assistantView = React.useRef(0);
   const epoch = React.useRef(0);
   useEffect(() => {
-    if (!s?.scope || s.scope === scope || busy) return;
+    if (!s?.scope || s.scope === scope || busy || page === "Entry") return;
+    // A deep-link snapshot already has the complete first board page.
+    // Remove only the additional drawer records on return to that board.
+    // A stale or replayed save goes through refresh() before busy clears.
+    if (!task && s.focusOnly && scope === "board:" + s.tasks[0]?.project) {
+      S(returnToBoard(s, scope));
+      return;
+    }
     const seq = ++epoch.current;
+    const queryKey = ["workspace", s.me.id, scope];
     cache
       .fetchQuery({
-        queryKey: ["workspace", s.me.id, scope],
-        queryFn: () => api("state", undefined, true, "", scope),
+        queryKey,
+        queryFn: ({ signal }) =>
+          api("state", undefined, true, "", scope, { signal }),
       })
       .then((x) => {
         if (seq === epoch.current) {
@@ -480,8 +750,9 @@ function App({ initial }) {
       });
     return () => {
       epoch.current++;
+      void cache.cancelQueries({ queryKey, exact: true });
     };
-  }, [scope, s?.scope, busy]);
+  }, [scope, s?.scope, busy, page]);
   async function more(stage: string) {
     const after = s.board[stage].next;
     try {
@@ -504,6 +775,9 @@ function App({ initial }) {
         return {
           ...prev,
           tasks: Array.from(tasks.values()).sort(order),
+          children: lane.children
+            ? { ...prev.children, ...lane.children }
+            : prev.children,
           board: {
             ...prev.board,
             [stage]: { total: lane.total, next: lane.next },
@@ -519,19 +793,60 @@ function App({ initial }) {
     pr = params.get("priority") || "",
     due = params.get("due") || "",
     day = params.get("day") || "";
-  const monthKey = params.get("month");
-  const month = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(monthKey || "")
-    ? new Date(monthKey + "-01T00:00")
-    : new Date();
+  // Stable lane arrays let the virtualizer retain measurements across a
+  // drawer open/close. Rebuild on edits, paging, reordering or a new board.
+  const boardRows = React.useMemo(() => {
+    if (
+      !s?.board ||
+      s.scope !== scope ||
+      page !== "Board" ||
+      q ||
+      owner ||
+      pr ||
+      due
+    )
+      return null;
+    const rows = new Map<string, Task[]>();
+    for (const t of s.tasks) {
+      if (t.archived || t.project !== pid) continue;
+      if (!rows.has(t.status)) rows.set(t.status, []);
+      rows.get(t.status)!.push(t);
+    }
+    return rows;
+  }, [s?.board, s?.scope, s?.tasks, scope, page, pid, q, owner, pr, due]);
+  const monthKey = calendarMonth(params.get("month"));
+  const month = monthKey ? new Date(monthKey + "-01T00:00") : new Date();
   const L = (d: Date) =>
     filter({ month: local(d.getTime() / 1000).slice(0, 7) });
   function T(next) {
-    setEditing(false);
-    showTask(next?.id ? null : next);
+    // Later pages and search results use the same authorized focus read.
+    // Opening them must leave the original window and ordering intact.
+    setEditor(null);
+    if (next && !next.id) requestTitles(next.project, true);
+    showTask(next && !next.id ? { ...next, revision: s.revision } : null);
     if (!next || next.id) openTask(next);
   }
+  // One router subscription for the whole collection. Keep real links for
+  // copy, new-tab and modified clicks. Commit the dialog and its autofocus
+  // before the next keyboard action can target the underlying board.
+  function followTask(e: React.MouseEvent<HTMLElement>) {
+    if (
+      e.defaultPrevented ||
+      e.button !== 0 ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey ||
+      !(e.target instanceof Element)
+    )
+      return;
+    const link = e.target.closest<HTMLAnchorElement>("a[data-task-id]");
+    if (!link || link.target || !e.currentTarget.contains(link)) return;
+    e.preventDefault();
+    flushSync(() => navigate(link.pathname, { state: { background } }));
+  }
   useEffect(() => {
-    setEditing(false);
+    setEditor(null);
     showTask(null);
     setProjectForm(false);
     H(false);
@@ -546,7 +861,7 @@ function App({ initial }) {
   }, [page, pid, panel]);
   async function refresh() {
     const seq = ++epoch.current;
-    let x = await api("state", undefined, true, "", scope);
+    let x = await api("state", undefined, true, "", refreshScope);
     if (seq === epoch.current) {
       S(x);
       offline(false);
@@ -614,7 +929,13 @@ function App({ initial }) {
       });
     try {
       const view = assistantView.current;
-      const result = await api<Result>(path, body, true, attempt.current.key);
+      const result = await api<Result>(
+        path,
+        body,
+        true,
+        attempt.current.key,
+        page === "Team" ? teamScope : s.scope,
+      );
       committed = true;
       attempt.current = null;
       if (op === "test-provider" || op === "ai") {
@@ -625,20 +946,80 @@ function App({ initial }) {
         return;
       }
       if (op === "settings") E("Settings saved");
-      if (close) T(null);
+      const closing = close && currentKey.current === loc.key;
+      if (closing) {
+        // Both history traversal and router replacement can commit later.
+        // Don't render a fresh read-only drawer on the way out of an edit.
+        if (task) setClosingKey(loc.key);
+        T(null);
+      }
       if (op === "project") setProjectForm(false);
+      const teamEdit =
+        page === "Team" &&
+        ((op === "project-edit" && result.project?.id === pid) ||
+          (op === "request" &&
+            result.membership?.project === pid &&
+            result.membership.user === d.user));
       if (
+        !detached &&
         result.changed &&
+        (teamEdit ||
+          ((op === "edit" || op === "status") && staysOnPage(s, result)) ||
+          (op === "comment" && !result.changed.length) ||
+          (!catalogFilter(s.scope) &&
+            !s.context &&
+            !s.timeline &&
+            !s.archive &&
+            !s.overview &&
+            !s.calendar &&
+            (!s.listing || result.refill))) &&
         result.base === s.revision &&
         !(
           s.board &&
-          (op === "order" ||
+          ((op === "order" && !result.ordered) ||
             result.changed.some(
               (t) => t.parent || s.children?.[t.id] || op === "detach",
             ))
         )
       ) {
-        S(merge(s, result));
+        const updated = merge(s, result);
+        // An edit can rename exactly one item without affecting the order.
+        // Carry the title list across that confirmed revision only. Preserve
+        // the original expiry, even across a series of edits.
+        if (
+          op === "edit" &&
+          choicesOnly &&
+          choices.data &&
+          editing &&
+          editor.revision === result.base &&
+          result.changed.length === 1
+        ) {
+          const next = result.changed[0];
+          const { items } = choices.data;
+          const i = items.findIndex(([id]) => id === next.id);
+          if (
+            next.id === editor.task.id &&
+            next.project === editorProject &&
+            !next.archived &&
+            items[i]?.[1] === next.rank
+          ) {
+            let titles = items;
+            if (items[i][2] !== next.title) {
+              titles = items.slice();
+              titles[i] = [next.id, next.rank, next.title];
+            }
+            cache.setQueryData(
+              ["choices", s.me.id, editorProject, result.revision, false],
+              { items: titles, templates: [] },
+              { updatedAt: choices.dataUpdatedAt },
+            );
+          }
+        }
+        S(
+          closing && task && !loc.state?.background && updated.focusOnly
+            ? returnToBoard(updated, "board:" + task.project)
+            : updated,
+        );
       } else await refresh();
       if (op === "status") setMoved(d.id);
       if (op === "project") {
@@ -674,33 +1055,55 @@ function App({ initial }) {
     if (!s?.me) return;
     const key = "karya-views-" + s.me.id;
     try {
-      save(
-        JSON.parse(localStorage.getItem(key) || "[]").filter((x) =>
-          /^\/(dashboard|projects|my-tasks|calendar|inbox|tasks)(\/|\?|$)/.test(
-            x,
-          ),
+      const next = JSON.parse(localStorage.getItem(key) || "[]").filter((x) =>
+        /^\/(dashboard|projects|my-tasks|calendar|inbox|tasks)(\/|\?|$)/.test(
+          x,
         ),
       );
+      save((prev) => (prev.length || next.length ? next : prev));
     } catch {
-      save([]);
+      save((prev) => (prev.length ? [] : prev));
     }
   }, [s?.me?.id]);
+  // A pending read always uses the currently visible route, so a change of
+  // page within the same revision doesn't need a new long poll.
+  const currentScope = React.useEffectEvent(() => refreshScope);
+  const refreshDates = React.useEffectEvent(
+    () =>
+      !modal &&
+      ["Dashboard", "Analytics", "Calendar", "All dates"].includes(page) &&
+      s.scope === refreshScope &&
+      datesExpired(s),
+  );
   useEffect(() => {
     if (!s?.me || s.me.role === "pending" || busy) return;
     let live = true,
+      watching = false,
       inflight = false;
-    async function sync() {
-      if (document.hidden || inflight) return;
+    async function sync(revision?: number) {
+      if (document.hidden || (inflight && revision == null)) return;
       inflight = true;
       try {
-        const latest = await api("version");
-        if (live && latest.revision !== s.revision) {
+        const latest = revision ?? (await api("version")).revision;
+        while (
+          live &&
+          !saving.current &&
+          (latest !== s.revision || refreshDates())
+        ) {
           const seq = epoch.current;
-          const fresh = await api("state", undefined, true, "", scope);
-          if (live && seq === epoch.current && !saving.current) S(fresh);
-        }
-        if (live && s.scope === scope && latest.revision !== s.revision)
+          const requested = currentScope();
+          const fresh = await api("state", undefined, true, "", requested, {
+            signal: controller.signal,
+          });
+          if (!live || saving.current) return;
+          if (seq !== epoch.current) continue;
+          // The same board can gain or lose a focused card during a read.
+          // Fetch the correct snapshot before retiring the current watcher.
+          if (currentScope() !== requested) continue;
+          S(fresh);
           offline(false);
+          return;
+        }
       } catch {
         if (live) offline(true);
       } finally {
@@ -709,37 +1112,52 @@ function App({ initial }) {
     }
     const controller = new AbortController();
     async function watch() {
-      while (live && config.workstation && !document.hidden) {
-        try {
-          const r = await fetch("/api/local/updates?since=" + s.revision, {
-            headers: { "X-Karya": "1" },
-            signal: controller.signal,
-          });
-          if (r.status === 401) {
-            if (live) location.reload();
-            return;
+      if (watching) return;
+      watching = true;
+      try {
+        while (live && config.workstation && !document.hidden) {
+          try {
+            const r = await fetch("/api/local/updates?since=" + s.revision, {
+              headers: { "X-Karya": "1" },
+              signal: controller.signal,
+            });
+            if (r.status === 401) {
+              if (live) location.reload();
+              return;
+            }
+            if (!r.ok) break;
+            const next = await r.json();
+            if (live && next.revision !== s.revision) {
+              await sync(next.revision);
+              return;
+            }
+          } catch {
+            break;
           }
-          if (!r.ok) break;
-          const next = await r.json();
-          if (live && next.revision !== s.revision) {
-            await sync();
-            return;
-          }
-        } catch {
-          break;
         }
+      } finally {
+        watching = false;
       }
     }
     watch();
-    const timer = setInterval(sync, config.workstation ? 30000 : 60000);
-    window.addEventListener("focus", sync);
+    const poll = () => void sync();
+    const resume = () => {
+      if (!document.hidden) {
+        if (config.workstation) void watch();
+        if (!config.workstation || refreshDates()) poll();
+      }
+    };
+    const timer = setInterval(poll, config.workstation ? 30000 : 60000);
+    window.addEventListener("focus", poll);
+    document.addEventListener("visibilitychange", resume);
     return () => {
       live = false;
       clearInterval(timer);
       controller.abort();
-      window.removeEventListener("focus", sync);
+      window.removeEventListener("focus", poll);
+      document.removeEventListener("visibilitychange", resume);
     };
-  }, [s, busy]);
+  }, [s?.me?.id, s?.me?.role, s?.revision, busy]);
 
   useEffect(() => {
     if (!active) return;
@@ -760,7 +1178,6 @@ function App({ initial }) {
       window.removeEventListener("scroll", renew);
     };
   }, [active]);
-  const authPage = ["/login", "/register"].includes(loc.pathname);
   if (!s && !authPage)
     return (
       <Navigate
@@ -809,21 +1226,19 @@ function App({ initial }) {
         {err}
       </AuthShell>
     );
-  if (page === "Entry" && !error) {
-    const from = authPage && loc.state?.from;
-    return (
-      <Navigate
-        replace
-        to={
-          typeof from === "string" &&
-          /^\/(?!\/)[a-zA-Z0-9_/-]*(?:\?.*)?$/.test(from) &&
-          !from.startsWith("//")
-            ? from
-            : destination
-        }
-      />
+  if (page === "Entry" && !error)
+    return <Navigate replace to={redirect ?? destination} />;
+  if (openingDirect && closingKey !== loc.key)
+    return syncError ? (
+      <button
+        className="toast"
+        onClick={() => refresh().catch(() => offline(true))}
+      >
+        Retry opening task
+      </button>
+    ) : (
+      <p role="status">Opening task…</p>
     );
-  }
   if (
     error ||
     task?.archived ||
@@ -860,10 +1275,13 @@ function App({ initial }) {
     save(next);
   }
 
-  const memberIds = new Set(
-    s.members.filter((m) => m.active && m.project === id).map((m) => m.user),
-  );
-  const members = s.users.filter((u) => memberIds.has(u.id));
+  const membership = new Map<number, Schema["Membership"]>();
+  const activeUsers = new Set<number>();
+  for (const m of s.members) {
+    if (m.project === id) membership.set(m.user, m);
+    if (m.active) activeUsers.add(m.user);
+  }
+  const members = s.users.filter((u) => membership.get(u.id)?.active);
   const user = (i, fallback = "Former member") =>
     directory.get(Number(i)) || fallback;
   const avatar = (i) => person(i, user(i));
@@ -884,10 +1302,7 @@ function App({ initial }) {
     "Inbox",
     "Settings",
   ].includes(page);
-  const term = q
-    .trim()
-    .toLowerCase()
-    .replace(/^k-(?=\d)/, "#");
+  const term = filterText(q);
   const today = dayKey(now());
   const startScreen = !project && (page === "Board" || page === "Dashboard");
   const dashboard = page === "Dashboard" && !startScreen;
@@ -923,9 +1338,15 @@ function App({ initial }) {
     dashboard && day
       ? baseTasks.filter((t) => dayKey(t.due) === day && t.status !== "Done")
       : baseTasks;
+  const contexts = s.context && s.scope === scope ? s.context : tasks;
   const selectedContext = contextTask
-    ? tasks.find((x) => x.id === contextTask)
+    ? contexts.find((x) => x.id === contextTask)
     : null;
+  const assigned = new Map<number, number>();
+  if (page === "AI assistant" && mode === "Assign")
+    for (const t of contexts)
+      if (t.status !== "Done")
+        assigned.set(t.owner, (assigned.get(t.owner) ?? 0) + 1);
   const canEditContext =
     selectedContext && (manager || selectedContext.creator === me.id);
   const canApplyPlan =
@@ -936,31 +1357,66 @@ function App({ initial }) {
   const citedIds = new Set(
     Array.from(answer.matchAll(/#(\d+)\b/g), (match) => Number(match[1])),
   );
-  const listPage = Math.min(
-    Math.max(1, Math.floor(Number(params.get("page"))) || 1),
-    Math.max(1, Math.ceil(tasks.length / 50)),
-  );
-  const windowTasks = tasks.slice((listPage - 1) * 50, listPage * 50);
+  const loadingList = s.scope !== scope && !task && !draft && !quick;
+  const listing = loadingList ? null : s.listing;
+  const timeline = page === "Timeline" && !loadingList ? s.timeline : null;
+  const archive = page === "Archive" && !loadingList ? s.archive : null;
+  const overview =
+    (dashboard || page === "Analytics") && !loadingList
+      ? selectedDay
+        ? selectedDay.overview
+        : s.overview
+      : null;
+  const weekSummary =
+    dashboard && (selectedDay || loadingList) ? s.overview : overview;
+  const dates =
+    ["Calendar", "All dates"].includes(page) && !loadingList
+      ? s.calendar
+      : null;
+  const asOf = overview?.at ?? now();
+  const [firstDue, endDue] = overview?.day ?? [-2147483648, 2147483648];
+  const listTotal = listing?.total ?? tasks.length;
+  const listPage =
+    listing?.page ??
+    Math.min(
+      Math.max(1, Math.floor(Number(params.get("page"))) || 1),
+      Math.max(1, Math.ceil(tasks.length / 50)),
+    );
+  const windowTasks = listing
+    ? tasks
+    : tasks.slice((listPage - 1) * 50, listPage * 50);
   const activeFilters = q || owner || pr || due || day;
-  const laneCounts = s.scope === scope ? s.board : null;
-  const taskCount = laneCounts
-    ? (Object.values(laneCounts).reduce(
-        (n: number, l: any) => n + l.total,
-        0,
-      ) as number)
-    : tasks.length;
+  const laneCounts =
+    s.scope === scope && !q && !owner && !pr && !due ? s.board : null;
+  const progress =
+    page === "Team" && !loadingList
+      ? (s.timeline ?? s.calendar ?? s.overview)
+      : (timeline ?? overview ?? dates ?? archive);
+  const taskCount =
+    progress?.total ??
+    listing?.total ??
+    (laneCounts
+      ? (Object.values(laneCounts).reduce(
+          (n: number, l: any) => n + l.total,
+          0,
+        ) as number)
+      : tasks.length);
   const complete =
+    progress?.done ??
+    listing?.done ??
     laneCounts?.Done?.total ??
     (projectView ? tasks.filter((t) => t.status === "Done").length : 0);
   const pending = admin
     ? s.users.filter((u) => u.role === "pending").length +
       s.members.filter((m) => m.pending).length
     : 0;
-  const todayLabel = new Date().toLocaleDateString("en-GB", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
+  const todayLabel =
+    (dashboard || startScreen) &&
+    new Date().toLocaleDateString("en-GB", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+    });
   let create = (parent = null, title = "") =>
     T({
       project: id,
@@ -978,26 +1434,73 @@ function App({ initial }) {
         childTasks={children.get(t.id)}
         childTotal={s.children?.[t.id]}
         wasMoved={moved === t.id}
-        canMove={!busy && (manager || t.creator === me.id || t.owner === me.id)}
+        canMove={manager || t.creator === me.id || t.owner === me.id}
+        saving={saving}
         dragging={dragging}
         finishDrag={finishDrag}
-        background={background}
         ownerName={user(t.owner)}
-        when={dayKey(t.due) === today ? "Today" : date(t.due)}
+        today={today}
         late={t.due < now() && t.status !== "Done"}
       />
     );
   }
-  function list(ts, emptyText = "No tasks here yet.") {
+  function projectPaging(
+    view: "timeline" | "archive",
+    window: Schema["Window"],
+  ) {
+    return (
+      window && {
+        ...window,
+        label: view === "archive" ? "archived tasks" : "timeline",
+        key: [view, me.id, id, s.revision],
+        read: (offset: number, signal: AbortSignal) =>
+          api<Schema["Page"]>(
+            `projects/${id}/${view}?offset=${offset}&version=${s.revision}`,
+            undefined,
+            true,
+            "",
+            scope,
+            { signal },
+          ),
+        refresh: () => refresh().catch(() => offline(true)),
+      }
+    );
+  }
+  function datePaging(
+    total: number,
+    low: number,
+    high: number,
+    calendar: boolean,
+  ) {
+    const projectId = personal ? 0 : id;
+    return {
+      total,
+      size: (calendar ? dates : overview).size,
+      key: ["dates", me.id, projectId, calendar, low, high, s.revision],
+      label: "dates",
+      read: (offset: number, signal: AbortSignal) =>
+        api<Schema["Page"]>(
+          `projects/${projectId}/dates?calendar=${calendar}&offset=${offset}&version=${s.revision}&low=${low}&high=${high}`,
+          undefined,
+          true,
+          "",
+          scope,
+          { signal },
+        ),
+      refresh: () => refresh().catch(() => offline(true)),
+    };
+  }
+  function list(ts, emptyText = "No tasks here yet.", paging = null) {
     return ts.length ? (
       <LaneCards
-        items={ts}
+        paging={paging}
+        items={paging ? ts.slice(0, paging.size) : ts}
         rows
         more={null}
         card={(t) => (
-          <Link
-            to={"/tasks/" + t.id}
-            state={{ background }}
+          <a
+            href={"/tasks/" + t.id}
+            data-task-id={t.id}
             key={t.id}
             className="row taskRow routeLink"
             data-moved={moved === t.id || undefined}
@@ -1015,7 +1518,7 @@ function App({ initial }) {
               {date(t.due)}
             </span>
             {avatar(t.owner)}
-          </Link>
+          </a>
         )}
       />
     ) : (
@@ -1033,12 +1536,16 @@ function App({ initial }) {
     ["approve accept", "Membership change approved"],
     ["approve reject", "Membership change rejected"],
   ]);
-  let events = (es) =>
-    es.map((e) => (
+  function events(es) {
+    if (!es.length) return null;
+    const activeTasks = new Set(
+      s.tasks.filter((t) => !t.archived).map((t) => t.id),
+    );
+    return es.map((e) => (
       <div className="row" key={e.id}>
         <small>{new Date(e.at * 1000).toLocaleString()}</small>
         <strong>
-          {e.task && s.tasks.some((x) => x.id === e.task && !x.archived) ? (
+          {e.task && activeTasks.has(e.task) ? (
             <Link to={"/tasks/" + e.task} state={{ background }}>
               {e.action} · K-{e.task}
             </Link>
@@ -1054,6 +1561,7 @@ function App({ initial }) {
         {e.recipient && " → " + user(e.recipient)} {e.state}
       </div>
     ));
+  }
   let t =
       modal && !modal.archived && !closedProjects.has(modal.project)
         ? modal
@@ -1061,6 +1569,21 @@ function App({ initial }) {
     p = t && s.projects.find((x) => x.id === t.project),
     edit = t && (!t.id || t.creator === me.id || p?.manager === me.id),
     ref = t && { project: t.project, id: t.id, version: t.version };
+  const family = t?.id
+    ? t.related
+      ? t.related.filter((a) => a.parent === t.id || a.id === t.parent)
+      : t.parent
+        ? s.tasks.filter((a) => a.id === t.parent)
+        : (children.get(t.id) ?? [])
+    : [];
+  const templates = !draft
+    ? []
+    : choicesOnly
+      ? (choices.data?.templates ?? [])
+      : s.tasks.filter(
+          (x) =>
+            x.project === draft.project && x.details.template && !x.archived,
+        );
   let calendar = () => {
     let start = new Date(month.getFullYear(), month.getMonth(), 1);
     const byDate = new Map<string, any[]>();
@@ -1106,7 +1629,19 @@ function App({ initial }) {
                 data-muted={day.getMonth() !== start.getMonth() || undefined}
               >
                 {day.getDate()}
-                <CalendarTasks items={byDate.get(day.toDateString())} open={T} />
+                <CalendarTasks
+                  items={byDate.get(day.toDateString())}
+                  open={T}
+                  paging={
+                    dates &&
+                    datePaging(
+                      dates.days[i],
+                      dates.bounds[i],
+                      dates.bounds[i + 1],
+                      true,
+                    )
+                  }
+                />
               </div>
             );
           })}
@@ -1121,12 +1656,26 @@ function App({ initial }) {
         <QuickOpen
           pages={pages}
           projects={s.projects}
-          tasks={s.tasks}
+          api={api}
+          userId={me.id}
+          revision={s.revision}
+          tasks={
+            s.scope === "index" ||
+            s.scope === "schedule" ||
+            (s.board && !partial && s.projects.length === 1)
+              ? s.tasks
+              : null
+          }
           closedProjects={closedProjects}
           nav={nav}
-          openTask={T}
+          openTask={openTask}
           close={() => setQuick(false)}
         />
+      )}
+      {loadingFocus && (
+        <p className="toast" role="status">
+          Opening task…
+        </p>
       )}
       <aside inert={!!modal || projectForm} className={menu ? "show" : ""}>
         <Brand />
@@ -1182,21 +1731,11 @@ function App({ initial }) {
             </button>
           )}
         </section>
-        {s.projects.map((x) => (
-          <Link
-            to={pathFor("Board", x.id)}
-            key={x.id}
-            className={
-              id === x.id && !personal && page !== "AI assistant"
-                ? "routeLink sel"
-                : "routeLink"
-            }
-            onClick={() => H(false)}
-          >
-            <Folder />
-            {x.name}
-          </Link>
-        ))}
+        <ProjectMenu
+          projects={s.projects}
+          selected={!personal && page !== "AI assistant" ? id : 0}
+          hide={H}
+        />
         {saved.length > 0 && (
           <details className="saved">
             <summary>Favourites</summary>
@@ -1220,7 +1759,7 @@ function App({ initial }) {
           </div>
         </footer>{" "}
       </aside>
-      <main inert={!!modal || projectForm}>
+      <main inert={!!modal || projectForm} onClick={followTask}>
         <header>
           <button
             aria-label="Navigation"
@@ -1308,11 +1847,17 @@ function App({ initial }) {
                       >
                         <CircleCheck /> My tasks{" "}
                         <b>
-                          {
-                            s.tasks.filter(
-                              (a) => a.owner === me.id && a.status !== "Done",
-                            ).length
-                          }
+                          {weekSummary
+                            ? (weekSummary.mine ??
+                              weekSummary.assigned[me.id] ??
+                              0)
+                            : s.tasks.filter(
+                                (a) =>
+                                  !a.archived &&
+                                  !closedProjects.has(a.project) &&
+                                  a.owner === me.id &&
+                                  a.status !== "Done",
+                              ).length}
                         </b>
                       </button>
                     )}
@@ -1393,6 +1938,7 @@ function App({ initial }) {
                       </button>
                     </section>
                     <DeadlineWeek
+                      week={weekSummary?.week}
                       tasks={
                         due
                           ? s.tasks.filter(
@@ -1577,29 +2123,50 @@ function App({ initial }) {
             {page === "Team" && manager && (
               <ProjectEdit {...{ project, act, local }} />
             )}
-            {page === "Timeline" && (
-              <Timeline {...{ tasks, project, date, T }} />
+            {page === "Timeline" &&
+              (loadingList ? (
+                <p role="status">
+                  {syncError ? "Refresh workspace to retry." : "Loading dates…"}
+                </p>
+              ) : (
+                <Timeline
+                  {...{ tasks, project, date, T }}
+                  paging={projectPaging("timeline", timeline)}
+                />
+              ))}
+            {page === "Archive" && loadingList && (
+              <p role="status">
+                {syncError
+                  ? "Refresh workspace to retry."
+                  : "Loading archived tasks…"}
+              </p>
             )}
-            {page === "Archive" && (
+            {page === "Archive" && !loadingList && (
               <>
                 <h2>Archive and trash</h2>
                 {!tasks.length && <p>No archived tasks.</p>}
-                {tasks.map((x) => (
-                  <div className="row" key={x.id}>
-                    <strong>{x.title}</strong>
-                    <span className="archiveState">
-                      {x.archived === "trash" ? "Trash" : "Archived"}
-                    </span>
-                    {(manager || x.creator === me.id) && (
-                      <button onClick={() => act("restore", pick(x))}>
-                        Restore
-                      </button>
-                    )}
-                  </div>
-                ))}
+                <LaneCards
+                  paging={projectPaging("archive", archive)}
+                  items={tasks}
+                  rows
+                  more={null}
+                  card={(x) => (
+                    <div className="row" key={x.id}>
+                      <strong>{x.title}</strong>
+                      <span className="archiveState">
+                        {x.archived === "trash" ? "Trash" : "Archived"}
+                      </span>
+                      {(manager || x.creator === me.id) && (
+                        <button onClick={() => act("restore", pick(x))}>
+                          Restore
+                        </button>
+                      )}
+                    </div>
+                  )}
+                />
               </>
             )}
-            {page === "List" && tasks.length > 0 && (
+            {page === "List" && !loadingList && tasks.length > 0 && (
               <Batch tasks={windowTasks} {...{ members, act, busy }} />
             )}
             {page === "Board" && project && (
@@ -1616,7 +2183,9 @@ function App({ initial }) {
                 }
               >
                 {workflow.map((x, i) => {
-                  let ts = tasks.filter((t) => t.status === x);
+                  const ts = boardRows
+                    ? (boardRows.get(x) ?? [])
+                    : tasks.filter((t) => t.status === x);
                   return (
                     <div
                       key={x}
@@ -1708,67 +2277,100 @@ function App({ initial }) {
                 })}
               </div>
             )}
-            {["List", "My tasks"].includes(page) && (
-              <>
-                {list(windowTasks)}
-                {tasks.length > 50 && (
-                  <section className="inlineActions">
-                    <button
-                      disabled={listPage <= 1}
-                      onClick={() => filter({ page: String(listPage - 1) })}
-                    >
-                      Previous
-                    </button>
-                    <small>
-                      {listPage} of {Math.ceil(tasks.length / 50)}
-                    </small>
-                    <button
-                      disabled={listPage * 50 >= tasks.length}
-                      onClick={() => filter({ page: String(listPage + 1) })}
-                    >
-                      Next
-                    </button>
-                  </section>
-                )}
-              </>
-            )}
-            {["Calendar", "All dates"].includes(page) && calendar()}
-            {!startScreen && ["Dashboard", "Analytics"].includes(page) && (
-              <>
-                <StatusSummary tasks={tasks} />
-                <Insights
-                  {...{
-                    s,
-                    tasks,
-                    members: dashboard
-                      ? s.users.filter((x) =>
-                          s.members.some((m) => m.active && m.user === x.id),
-                        )
-                      : members,
-                    project: dashboard ? null : project,
-                  }}
-                />
-                {day && <h2>{day}</h2>}
-                <h2 className="deadlineHeading late">
-                  <Clock3 /> Overdue
-                </h2>
-                {list(
-                  tasks
-                    .filter((t) => t.status !== "Done" && t.due < now())
-                    .sort((a, b) => a.due - b.due),
-                  "No overdue tasks.",
-                )}
-                <h2 className="deadlineHeading">
-                  <CalendarDays /> Upcoming
-                </h2>
-                {list(
-                  tasks
-                    .filter((t) => t.status !== "Done" && t.due >= now())
-                    .sort((a, b) => a.due - b.due),
-                  "No upcoming deadlines.",
-                )}
-              </>
-            )}
+            {["List", "My tasks"].includes(page) &&
+              (loadingList ? (
+                <p role="status">
+                  {syncError
+                    ? "Could not load tasks. Refresh workspace to retry."
+                    : "Loading tasks…"}
+                </p>
+              ) : (
+                <>
+                  {list(windowTasks)}
+                  {listTotal > 50 && (
+                    <section className="inlineActions">
+                      <button
+                        disabled={busy || listPage <= 1}
+                        onClick={() => filter({ page: String(listPage - 1) })}
+                      >
+                        Previous
+                      </button>
+                      <small>
+                        {listPage} of {Math.ceil(listTotal / 50)}
+                      </small>
+                      <button
+                        disabled={busy || listPage * 50 >= listTotal}
+                        onClick={() => filter({ page: String(listPage + 1) })}
+                      >
+                        Next
+                      </button>
+                    </section>
+                  )}
+                </>
+              ))}
+            {loadingList &&
+              !startScreen &&
+              ["Calendar", "All dates", "Analytics", "Dashboard"].includes(
+                page,
+              ) && (
+                <p role="status">
+                  {syncError ? "Refresh workspace to retry." : "Loading dates…"}
+                </p>
+              )}
+            {!loadingList &&
+              ["Calendar", "All dates"].includes(page) &&
+              calendar()}
+            {!loadingList &&
+              !startScreen &&
+              ["Dashboard", "Analytics"].includes(page) && (
+                <>
+                  <StatusSummary tasks={tasks} overview={overview} />
+                  <Insights
+                    overview={overview}
+                    {...{
+                      s,
+                      tasks,
+                      members: dashboard
+                        ? s.users.filter((x) => activeUsers.has(x.id))
+                        : members,
+                      project: dashboard ? null : project,
+                    }}
+                  />
+                  {day && <h2>{day}</h2>}
+                  <h2 className="deadlineHeading late">
+                    <Clock3 /> Overdue
+                  </h2>
+                  {list(
+                    tasks
+                      .filter((t) => t.status !== "Done" && t.due < asOf)
+                      .sort((a, b) => a.due - b.due || order(a, b)),
+                    "No overdue tasks.",
+                    overview &&
+                      datePaging(
+                        overview.overdue,
+                        firstDue,
+                        Math.min(asOf, endDue),
+                        false,
+                      ),
+                  )}
+                  <h2 className="deadlineHeading">
+                    <CalendarDays /> Upcoming
+                  </h2>
+                  {list(
+                    tasks
+                      .filter((t) => t.status !== "Done" && t.due >= asOf)
+                      .sort((a, b) => a.due - b.due || order(a, b)),
+                    "No upcoming deadlines.",
+                    overview &&
+                      datePaging(
+                        overview.total - overview.done - overview.overdue,
+                        Math.max(asOf, firstDue),
+                        endDue,
+                        false,
+                      ),
+                  )}
+                </>
+              )}
             {page === "Inbox" && (
               <>
                 <h2>For you</h2>
@@ -1786,40 +2388,41 @@ function App({ initial }) {
               </>
             )}
             {page === "Team" && (
-              <>
-                {(manager ? s.users : members)
-                  .filter((u) => !["pending", "suspended"].includes(u.role))
-                  .map((u) => {
-                    let m = s.members.find(
-                      (m) => m.user === u.id && m.project === id,
-                    );
-                    return (
-                      <div key={u.id} className="row">
-                        {avatar(u.id)}
-                        <strong>{u.name}</strong>
-                        {project.manager === u.id
-                          ? "Manager"
-                          : m?.active
-                            ? "Member"
-                            : "Outside project"}
-                        {manager && u.id !== me.id && u.role !== "admin" && (
-                          <button
-                            disabled={!!m?.pending}
-                            onClick={() =>
-                              act("request", { project: id, user: u.id })
-                            }
-                          >
-                            {m?.pending
-                              ? "Pending approval"
-                              : m?.active
-                                ? "Request removal"
-                                : "Request access"}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-              </>
+              <LaneCards
+                rows
+                more={null}
+                items={(manager ? s.users : members).filter(
+                  (u) => !["pending", "suspended"].includes(u.role),
+                )}
+                card={(u) => {
+                  const m = membership.get(u.id);
+                  return (
+                    <div key={u.id} className="row">
+                      {avatar(u.id)}
+                      <strong>{u.name}</strong>
+                      {project.manager === u.id
+                        ? "Manager"
+                        : m?.active
+                          ? "Member"
+                          : "Outside project"}
+                      {manager && u.id !== me.id && u.role !== "admin" && (
+                        <button
+                          disabled={!!m?.pending}
+                          onClick={() =>
+                            act("request", { project: id, user: u.id })
+                          }
+                        >
+                          {m?.pending
+                            ? "Pending approval"
+                            : m?.active
+                              ? "Request removal"
+                              : "Request access"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                }}
+              />
             )}
             {page === "AI assistant" && project && (
               <form
@@ -1862,27 +2465,21 @@ function App({ initial }) {
                     ...(admin ? ["Test"] : []),
                   ])}
                 </select>
-                <select
-                  disabled={busy}
-                  aria-label="Task context"
+                <TaskContext
+                  tasks={
+                    activeFilters || project.details.archived
+                      ? tasks
+                      : (s.context ?? s.tasks)
+                  }
+                  project={id}
+                  plan={mode === "Plan"}
                   value={contextTask}
-                  onChange={(e) => {
-                    chooseTask(Number(e.target.value));
+                  disabled={busy}
+                  choose={(value) => {
+                    chooseTask(value);
                     A("");
                   }}
-                >
-                  <option value={0}>Whole project</option>
-                  {tasks
-                    .filter(
-                      (x) =>
-                        mode !== "Plan" || (!x.parent && x.status !== "Done"),
-                    )
-                    .map((x) => (
-                      <option key={x.id} value={x.id}>
-                        #{x.id} {x.title}
-                      </option>
-                    ))}
-                </select>
+                />
                 <textarea
                   aria-label="Prompt"
                   name="body"
@@ -1910,13 +2507,7 @@ function App({ initial }) {
                 {mode === "Assign" &&
                   members.map((v) => (
                     <small key={v.id}>
-                      Member {v.id} · {v.name} ·{" "}
-                      {
-                        tasks.filter(
-                          (t) => t.owner === v.id && t.status !== "Done",
-                        ).length
-                      }{" "}
-                      open
+                      Member {v.id} · {v.name} · {assigned.get(v.id) ?? 0} open
                     </small>
                   ))}
                 {mode === "Draft" &&
@@ -1943,13 +2534,14 @@ function App({ initial }) {
                         Review · {x}
                       </button>
                     ))}
-                {tasks
-                  .filter((t) => citedIds.has(t.id))
-                  .map((t) => (
-                    <button type="button" key={t.id} onClick={() => T(t)}>
-                      #{t.id} {t.title}
-                    </button>
-                  ))}
+                {citedIds.size > 0 &&
+                  contexts
+                    .filter((t) => citedIds.has(t.id))
+                    .map((t) => (
+                      <button type="button" key={t.id} onClick={() => T(t)}>
+                        #{t.id} {t.title}
+                      </button>
+                    ))}
               </form>
             )}
             {page === "AI assistant" &&
@@ -2034,8 +2626,10 @@ function App({ initial }) {
                 <button
                   disabled={busy}
                   onClick={() => {
-                    editVersion.current = t.version;
-                    setEditing(!editing);
+                    if (!editing) requestTitles(t.project, false);
+                    setEditor(
+                      editing ? null : { task: t, revision: s.revision },
+                    );
                   }}
                 >
                   {editing ? (
@@ -2048,7 +2642,7 @@ function App({ initial }) {
                 </button>
               )}
               <button
-                autoFocus={!!t.id}
+                ref={t.id ? focusClose : undefined}
                 aria-label="Close task"
                 onClick={() => T(null)}
               >
@@ -2113,11 +2707,7 @@ function App({ initial }) {
                         t.status !== "Done" && t.due < now() ? "late" : ""
                       }
                     >
-                      {date(t.due)} ·{" "}
-                      {new Date(t.due * 1000).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {date(t.due)} · {deadlineTime(t.due * 1000)}
                     </b>
                   </div>
                   <div>
@@ -2129,6 +2719,12 @@ function App({ initial }) {
                   </div>
                 </div>
               </div>
+            ) : choicesOnly && choices.isError ? (
+              <button onClick={() => choices.refetch()}>
+                Retry loading task options
+              </button>
+            ) : s.scope !== scope || (choicesOnly && !choices.data) ? (
+              <p role="status">Loading task options…</p>
             ) : (
               <form
                 className="taskEdit"
@@ -2140,7 +2736,7 @@ function App({ initial }) {
                     ...ref,
                     parent: t.parent,
                     ...v,
-                    version: t.id ? editVersion.current : 0,
+                    version: t.id ? editor.task.version : 0,
                     start: v.start ? Date.parse(String(v.start)) / 1000 : 0,
                     template: !!v.template,
                     due: Date.parse(String(v.due)) / 1000,
@@ -2148,45 +2744,32 @@ function App({ initial }) {
                 }}
               >
                 <fieldset disabled={!edit}>
-                  {!t.id &&
-                    s.tasks.some(
-                      (x) =>
-                        x.project === t.project &&
-                        x.details.template &&
-                        !x.archived,
-                    ) && (
-                      <select
-                        aria-label="Use template"
-                        defaultValue=""
-                        onChange={(e) => {
-                          const x = s.tasks.find(
-                            (y) => y.id === Number(e.target.value),
-                          );
-                          if (x) {
-                            const f = e.target.form.elements;
-                            for (const k of ["title", "body", "priority"])
-                              (f.namedItem(k) as HTMLInputElement).value = x[k];
-                            for (const k of ["labels", "custom"])
-                              (f.namedItem(k) as HTMLInputElement).value =
-                                x.details[k] || "";
-                          }
-                        }}
-                      >
-                        <option value="">Use template…</option>
-                        {s.tasks
-                          .filter(
-                            (x) =>
-                              x.project === t.project &&
-                              x.details.template &&
-                              !x.archived,
-                          )
-                          .map((x) => (
-                            <option key={x.id} value={x.id}>
-                              {x.title}
-                            </option>
-                          ))}
-                      </select>
-                    )}
+                  {!t.id && templates.length > 0 && (
+                    <select
+                      aria-label="Use template"
+                      defaultValue=""
+                      onChange={(e) => {
+                        const x = templates.find(
+                          (y) => y.id === Number(e.target.value),
+                        );
+                        if (x) {
+                          const f = e.target.form.elements;
+                          for (const k of ["title", "body", "priority"])
+                            (f.namedItem(k) as HTMLInputElement).value = x[k];
+                          for (const k of ["labels", "custom"])
+                            (f.namedItem(k) as HTMLInputElement).value =
+                              x.details[k] || "";
+                        }
+                      }}
+                    >
+                      <option value="">Use template…</option>
+                      {templates.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.title}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <input
                     required
                     name="title"
@@ -2228,7 +2811,10 @@ function App({ initial }) {
                       {opts(priorities)}
                     </select>
                   </label>
-                  <Properties {...{ t, s, local }} />
+                  <Properties
+                    {...{ t, s, local }}
+                    choices={choicesOnly ? choices.data.items : undefined}
+                  />
                   {edit && (
                     <button className="primary" disabled={busy}>
                       Save task
@@ -2242,20 +2828,20 @@ function App({ initial }) {
                 <h3>
                   <GitBranch />
                   {t.parent ? "Parent task" : "Subtasks"}
-                  {!t.parent && (
-                    <small>{children.get(t.id)?.length || 0}</small>
-                  )}
+                  {!t.parent && <small>{family.length}</small>}
                 </h3>
-                {s.tasks
-                  .filter((a) => a.parent === t.id || t.parent === a.id)
-                  .map((a) => (
-                    <button className="related" key={a.id} onClick={() => T(a)}>
-                      <em className={"dot d" + stages.indexOf(a.status)} />
-                      <span>{a.title}</span>
-                      <small>{a.status}</small>
-                      <ChevronRight />
-                    </button>
-                  ))}
+                {family.map((a) => (
+                  <button
+                    className="related"
+                    key={a.id}
+                    onClick={() => openTask(a)}
+                  >
+                    <em className={"dot d" + stages.indexOf(a.status)} />
+                    <span>{a.title}</span>
+                    <small>{a.status}</small>
+                    <ChevronRight />
+                  </button>
+                ))}
                 {edit && !t.parent && t.status !== "Done" && (
                   <button
                     onClick={() =>
@@ -2273,7 +2859,7 @@ function App({ initial }) {
                 )}
                 {t.parent &&
                   (p.manager === me.id ||
-                    s.tasks.find((a) => a.id === t.parent)?.creator ===
+                    family.find((a) => a.id === t.parent)?.creator ===
                       me.id) && (
                     <button onClick={() => act("detach", ref)}>
                       Convert to standalone task
@@ -2313,11 +2899,10 @@ function App({ initial }) {
                     <button disabled={busy}>Send reminder</button>
                   </form>
                 )}
-                <React.Suspense fallback={null}>
-                  <Discussion
-                    {...{ api, t, s, act, user, edit, reference: ref, busy }}
-                  />
-                </React.Suspense>
+                <Discussion
+                  key={t.id}
+                  {...{ api, t, s, act, user, edit, reference: ref, busy }}
+                />
                 <details className="history">
                   <summary>Activity</summary>
                   {events(s.events.filter((e) => e.task === t.id))}
@@ -2327,8 +2912,8 @@ function App({ initial }) {
           </div>
         </div>
       )}
-      {detail.isError && task && (
-        <button className="toast" onClick={() => detail.refetch()}>
+      {focus.isError && (
+        <button className="toast" onClick={() => focus.refetch()}>
           Could not load task. Retry
         </button>
       )}
@@ -2351,40 +2936,66 @@ function App({ initial }) {
 function pick(t) {
   return { id: t.id, version: t.version, project: t.project };
 }
-function CalendarTasks({ items, open }) {
+function CalendarTasks({ items, open, paging }) {
   if (!items?.length) return null;
   const card = (t) => (
-    <button key={t.id} onClick={() => open(t)}>{t.title}</button>
+    <button key={t.id} onClick={() => open(t)}>
+      {t.title}
+    </button>
   );
   return items.length > 50 ? (
-    <LaneCards rows items={items} card={card} more={null} height="min(40vh, 360px)" />
-  ) : items.map(card);
+    <LaneCards
+      rows
+      paging={paging}
+      items={paging ? items.slice(0, paging.size) : items}
+      card={card}
+      more={null}
+      height={{ vh: 40, max: 360 }}
+    />
+  ) : (
+    items.map((t) => card(t))
+  );
 }
 
-Promise.all([
-  fetch("/api/config").then(async (r) => {
-    config = await r.json();
-    if (!config.workstation) cloud = await import("./login");
-  }),
-  api("state", undefined, true, "", scopeFor(location)).catch((err) => {
+export async function mount(
+  settings,
+  initialScope: string,
+  response: InitialRead,
+) {
+  const initial = await api("state", undefined, true, "", initialScope, {
+    started: response,
+  }).catch((err) => {
     if (err.status === 401) return null;
     throw err;
-  }),
-])
-  .then(([, initial]) => {
-    signedIn = !!initial;
-    createRoot(document.getElementById("root")!).render(
-      <Boundary>
-        <QueryClientProvider client={cache}>
-          <BrowserRouter useTransitions={false}>
-            <App initial={initial} />
-            <Confirmation />
-          </BrowserRouter>
-        </QueryClientProvider>
-      </Boundary>,
-    );
-  })
-  .catch(() => {
-    document.getElementById("root")!.textContent =
-      "Could not load Karya. Check your connection and reload.";
   });
+  config = settings;
+  signedIn = !!initial;
+  // On a plain signed-in home visit the state already contains the first
+  // board. Let BrowserRouter mount there directly. Preserve entry handling
+  // for sign-in, approval, redirects, legacy task links and empty accounts.
+  if (
+    initialScope === "home" &&
+    location.pathname === "/" &&
+    !location.search &&
+    initial &&
+    "board" in initial &&
+    initial.board &&
+    initial.projects[0]
+  ) {
+    history.replaceState(
+      { idx: history.state?.idx ?? 0 },
+      "",
+      pathFor("Board", initial.projects[0].id),
+    );
+  }
+  createRoot(document.getElementById("root")!).render(
+    <Boundary>
+      <QueryClientProvider client={cache}>
+        <BrowserRouter useTransitions={false}>
+          <App initial={initial} />
+          <Confirmation />
+        </BrowserRouter>
+      </QueryClientProvider>
+    </Boundary>,
+  );
+}

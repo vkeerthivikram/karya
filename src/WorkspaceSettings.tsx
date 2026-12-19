@@ -1,6 +1,7 @@
 import { values, opts } from "./forms";
 import Account from "./Account";
-import { useState as use, useEffect } from "react";
+import { useState as use, useEffect, useMemo } from "react";
+import type { Schema } from "./client";
 import { Link } from "react-router-dom";
 import { panels } from "./routes";
 function Operations({ api, revision }) {
@@ -127,6 +128,23 @@ export default function WorkspaceSettings({
   config,
 }) {
   const c = s.settings;
+  const managersByProject = useMemo(() => {
+    if (!admin || panel !== "Ownership") return;
+    // Group once, preserving directory order for each project's transfer buttons.
+    const projectsByManager = new Map<number, number[]>();
+    for (const u of s.users)
+      if (u.role === "manager") projectsByManager.set(u.id, []);
+    for (const m of s.members)
+      if (m.active) projectsByManager.get(m.user)?.push(m.project);
+    const managers = new Map<number, Schema["Person"][]>();
+    for (const u of s.users) {
+      for (const project of projectsByManager.get(u.id) ?? []) {
+        if (!managers.has(project)) managers.set(project, []);
+        managers.get(project).push(u);
+      }
+    }
+    return managers;
+  }, [admin, panel, s.users, s.members]);
   const personRow = (u) => (
     <div className="row" key={u.id}>
       {avatar(u.id)}
@@ -189,35 +207,27 @@ export default function WorkspaceSettings({
             ))}
           </nav>
           {!panel && <Account {...{ api, me, config, act, s }} />}
-          <div className="settingPanel" hidden={panel !== "Ownership"}>
-            <h2>Project succession</h2>
-            {!s.oversight.length && <p>No projects have been created.</p>}
-            {s.oversight.map((x) => (
-              <div className="row" key={x.id}>
-                <strong>
-                  Project #{x.id} · {user(x.manager)}
-                </strong>
-                {x.manager !== me.id ? (
-                  <button
-                    onClick={() =>
-                      confirm(
-                        "Remove the current manager and take temporary ownership?",
-                      ) && act("handover", { project: x.id, user: me.id })
-                    }
-                  >
-                    Take ownership
-                  </button>
-                ) : (
-                  s.users
-                    .filter(
-                      (v) =>
-                        v.role === "manager" &&
-                        s.members.some(
-                          (m) =>
-                            m.project === x.id && m.user === v.id && m.active,
-                        ),
-                    )
-                    .map((v) => (
+          {panel === "Ownership" && (
+            <div className="settingPanel">
+              <h2>Project succession</h2>
+              {!s.oversight.length && <p>No projects have been created.</p>}
+              {s.oversight.map((x) => (
+                <div className="row" key={x.id}>
+                  <strong>
+                    Project #{x.id} · {user(x.manager)}
+                  </strong>
+                  {x.manager !== me.id ? (
+                    <button
+                      onClick={() =>
+                        confirm(
+                          "Remove the current manager and take temporary ownership?",
+                        ) && act("handover", { project: x.id, user: me.id })
+                      }
+                    >
+                      Take ownership
+                    </button>
+                  ) : (
+                    (managersByProject.get(x.id) || []).map((v) => (
                       <button
                         key={v.id}
                         onClick={() =>
@@ -227,125 +237,138 @@ export default function WorkspaceSettings({
                         Transfer to {v.name}
                       </button>
                     ))
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="settingPanel" hidden={panel !== "Approvals"}>
-            <h2>Access requests</h2>
-            {!s.members.some((m) => m.pending) &&
-              !s.users.some((u) => u.role === "pending") && (
-                <p>There are no pending requests.</p>
-              )}
-            {s.members
-              .filter((m) => m.pending)
-              .map((m) => (
-                <div className="row" key={m.project + "-" + m.user}>
-                  {m.pending} {user(m.user)} · Project #{m.project}
-                  {["accept", "reject"].map((action) => (
-                    <button
-                      key={action}
-                      onClick={() =>
-                        act("approve", {
-                          project: m.project,
-                          user: m.user,
-                          action,
-                        })
-                      }
-                    >
-                      {action}
-                    </button>
-                  ))}
+                  )}
                 </div>
               ))}
-            {s.users.filter((u) => u.role === "pending").map(personRow)}
-          </div>
-          <div className="settingPanel" hidden={panel !== "Users"}>
-            <h2>People</h2>
-            {s.users.filter((u) => u.role !== "pending").map(personRow)}
-          </div>
-          <div className="settingPanel" hidden={panel !== "Email"}>
-            {panel === "Email" &&
-              (config.workstation ? (
+            </div>
+          )}
+          {panel === "Approvals" && (
+            <div className="settingPanel">
+              <h2>Access requests</h2>
+              {!s.members.some((m) => m.pending) &&
+                !s.users.some((u) => u.role === "pending") && (
+                  <p>There are no pending requests.</p>
+                )}
+              {s.members
+                .filter((m) => m.pending)
+                .map((m) => (
+                  <div className="row" key={m.project + "-" + m.user}>
+                    {m.pending} {user(m.user)} · Project #{m.project}
+                    {["accept", "reject"].map((action) => (
+                      <button
+                        key={action}
+                        onClick={() =>
+                          act("approve", {
+                            project: m.project,
+                            user: m.user,
+                            action,
+                          })
+                        }
+                      >
+                        {action}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              {s.users.filter((u) => u.role === "pending").map(personRow)}
+            </div>
+          )}
+          {panel === "Users" && (
+            <div className="settingPanel">
+              <h2>People</h2>
+              {s.users.filter((u) => u.role !== "pending").map(personRow)}
+            </div>
+          )}
+          {panel === "Email" && (
+            <div className="settingPanel">
+              {config.workstation ? (
                 <MailSettings
                   api={api}
                   email={s.users.find((u) => u.id === me.id)?.email}
                 />
               ) : (
                 <p>Email delivery is managed in Google Cloud Secret Manager.</p>
-              ))}
-          </div>
-          <div className="settingPanel" hidden={panel !== "Reminders & AI"}>
-            <p>
-              {c.used} of {c.limit} monthly requests ·{" "}
-              {c.provider || "No provider"} · Provider billing is separate.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                act("settings", values(e));
-                (
-                  e.currentTarget.elements.namedItem("key") as HTMLInputElement
-                ).value = "";
-              }}
-            >
-              <Link to="/admin/email" className="emailLink">
-                Email delivery →
-              </Link>
-              <h2>Reminder timing · minutes</h2>
-              {Object.entries({
-                before: "Before deadline",
-                repeat: "Repeat every",
-                escalate: "Escalate after",
-                cooldown: "Manual cooldown",
-              }).map(([k, label]) => (
-                <label key={k}>
-                  {label}
-                  <input
-                    name={k}
-                    type="number"
-                    min="1"
-                    required
-                    defaultValue={c[k]}
-                  />
+              )}
+            </div>
+          )}
+          {panel === "Reminders & AI" && (
+            <div className="settingPanel">
+              <p>
+                {c.used} of {c.limit} monthly requests ·{" "}
+                {c.provider || "No provider"} · Provider billing is separate.
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  act("settings", values(e));
+                  (
+                    e.currentTarget.elements.namedItem(
+                      "key",
+                    ) as HTMLInputElement
+                  ).value = "";
+                }}
+              >
+                <Link to="/admin/email" className="emailLink">
+                  Email delivery →
+                </Link>
+                <h2>Reminder timing · minutes</h2>
+                {Object.entries({
+                  before: "Before deadline",
+                  repeat: "Repeat every",
+                  escalate: "Escalate after",
+                  cooldown: "Manual cooldown",
+                }).map(([k, label]) => (
+                  <label key={k}>
+                    {label}
+                    <input
+                      name={k}
+                      type="number"
+                      min="1"
+                      required
+                      defaultValue={c[k]}
+                    />
+                  </label>
+                ))}
+                <h2>AI provider · {c.connected ? "Configured" : "Disabled"}</h2>
+                <select name="provider" defaultValue={c.provider}>
+                  <option value="">Disabled</option>
+                  {opts(["OpenAI", "Gemini", "Anthropic", "Compatible"])}
+                </select>
+                <input
+                  placeholder="Model"
+                  name="model"
+                  defaultValue={c.model}
+                />
+                <input
+                  type="password"
+                  name="key"
+                  autoComplete="off"
+                  placeholder={c.connected ? "Replace key" : "API key"}
+                />
+                <label>
+                  Monthly request limit · {c.used} used
+                  <input name="limit" defaultValue={c.limit} type="number" />
                 </label>
-              ))}
-              <h2>AI provider · {c.connected ? "Configured" : "Disabled"}</h2>
-              <select name="provider" defaultValue={c.provider}>
-                <option value="">Disabled</option>
-                {opts(["OpenAI", "Gemini", "Anthropic", "Compatible"])}
-              </select>
-              <input placeholder="Model" name="model" defaultValue={c.model} />
-              <input
-                type="password"
-
-                name="key"
-                autoComplete="off"
-                placeholder={c.connected ? "Replace key" : "API key"}
-              />
-              <label>
-                Monthly request limit · {c.used} used
-                <input name="limit" defaultValue={c.limit} type="number" />
-              </label>
-              <button className="primary">Save settings</button>
-            </form>
-            {c.connected && (
-              <button disabled={busy} onClick={() => act("test-provider")}>
-                Test provider
-              </button>
-            )}
-          </div>
-          <div className="settingPanel" hidden={panel !== "Audit log"}>
-            {panel === "Audit log" && (
+                <button className="primary">Save settings</button>
+              </form>
+              {c.connected && (
+                <button disabled={busy} onClick={() => act("test-provider")}>
+                  Test provider
+                </button>
+              )}
+            </div>
+          )}
+          {panel === "Audit log" && (
+            <div className="settingPanel">
               <Operations api={api} revision={s.revision} />
-            )}
-            <h2>Audit trail</h2>
-            {s.events.length ? (
-              events(s.events)
-            ) : (
-              <p>Changes to access and tasks will appear here.</p>
-            )}
-          </div>
+              <h2>Audit trail</h2>
+              {s.events.length ? (
+                events(s.events)
+              ) : (
+                <p>Changes to access and tasks will appear here.</p>
+              )}
+            </div>
+          )}
         </>
       )}
     </>

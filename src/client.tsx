@@ -1,8 +1,9 @@
 import React from "react";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, useQueries } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import * as z from "zod/mini";
+export { validate } from "./validate";
 import type { components } from "./api.generated";
+import { workflowStages } from "./forms";
 
 export type Schema = components["schemas"];
 export type { Command } from "./api.generated";
@@ -18,73 +19,148 @@ export const cache = new QueryClient({
     },
   },
 });
-const task = z.looseObject({
-  id: z.number(),
-  project: z.number(),
-  version: z.number(),
-  status: z.string(),
-  rank: z.number(),
-});
-const lane = z.looseObject({
-  tasks: z.array(task),
-  next: z.nullable(z.string()),
-  total: z.number(),
-});
-const workspace = z.looseObject({
-  me: z.looseObject({ role: z.string() }),
-  tasks: z.array(task),
-  revision: z.number(),
-  projects: z.array(z.unknown()),
-  board: z.optional(z.record(z.string(), lane)),
-});
-const ack = z.looseObject({
-  id: z.optional(z.nullable(z.number())),
-  ok: z.optional(z.boolean()),
-  count: z.optional(z.number()),
-  changed: z.optional(z.array(task)),
-  revision: z.optional(z.number()),
-  base: z.optional(z.number()),
-});
-export function validate(path: string, x: any) {
-  const schema =
-    path === "state" && x?.me?.role !== "pending"
-      ? workspace
-      : path.startsWith("boards/")
-        ? lane
-        : path.startsWith("tasks?")
-          ? z.object({ tasks: z.array(task) })
-          : path.startsWith("tasks/")
-            ? task
-            : path.startsWith("do/")
-              ? ack
-              : null;
-  if (path === "do/ai" || path === "do/test-provider") {
-    if (typeof x?.answer !== "string")
-      throw Error("Invalid provider response.");
-  } else if (
-    path.startsWith("do/") &&
-    !(x && "id" in x) &&
-    !Number.isInteger(x?.count) &&
-    x?.ok !== true
-  )
-    throw Error("Unexpected save response. Retry to confirm.");
-  if (schema && !schema.safeParse(x).success)
-    throw Error("Unexpected response. Refresh to reconnect.");
-}
-export function scopeFor(loc: { pathname: string; search: string }) {
-  if (loc.pathname === "/projects" || loc.pathname === "/settings")
-    return "summary";
-  const match = /^\/projects\/(\d+)\/([^/]+)$/.exec(loc.pathname);
-  return match
-    ? (match[2] === "board" && !loc.search ? "board:" : "index:") + match[1]
-    : "index";
-}
 export const order = (a: Task, b: Task) => a.rank - b.rank || a.id - b.id;
+
+// Rebuild the shared task shape in the same pass that checks the compact
+// wire data. Body and editing fields are read through the normal task routes.
+export function expandSchedule(page: Schema["Page"]) {
+  if (page.schedule == null) return;
+  const invalid = "Unexpected schedule. Refresh to reconnect.";
+  if (!Array.isArray(page.schedule)) throw Error(invalid);
+  for (const row of page.schedule) {
+    if (!Array.isArray(row) || row.length !== 14) throw Error(invalid);
+    const [
+      id,
+      project,
+      version,
+      rank,
+      title,
+      status,
+      priority,
+      due,
+      owner,
+      creator,
+      parent,
+      archived,
+      start,
+      blocked,
+    ] = row;
+    if (
+      !Number.isInteger(id) ||
+      !Number.isInteger(project) ||
+      !Number.isInteger(version) ||
+      !Number.isInteger(rank) ||
+      (title !== null && typeof title !== "string") ||
+      typeof status !== "string" ||
+      typeof priority !== "string" ||
+      !Number.isInteger(due) ||
+      !Number.isInteger(owner) ||
+      !Number.isInteger(creator) ||
+      (parent !== null && !Number.isInteger(parent)) ||
+      typeof archived !== "string" ||
+      (start !== null && !Number.isInteger(start)) ||
+      (blocked !== null && !Number.isInteger(blocked))
+    )
+      throw Error(invalid);
+    page.tasks.push({
+      id,
+      project,
+      version,
+      rank,
+      title,
+      status,
+      priority,
+      due,
+      owner,
+      creator,
+      parent,
+      archived,
+      manual: 0,
+      details: { start, blocked },
+    });
+  }
+  delete page.schedule;
+}
+
+// A drawer opened from a URL can add its task and prerequisite outside
+// the board's cursors. Drop those extras when returning to the board.
+export function returnToBoard(s: any, scope: string) {
+  const { focusOnly, ...board } = s;
+  return {
+    ...board,
+    scope,
+    tasks: focusOnly.size
+      ? s.tasks.filter((t) => !focusOnly.has(t.id))
+      : s.tasks,
+  };
+}
+
+// The list is ordered by rank and id. Editing an existing row or changing
+// its status can keep that page, unless the task leaves My tasks, a parent
+// needs new child counts, or a recurring task adds another row.
+export function staysOnPage(s: any, result: Result) {
+  if (
+    !s.listing ||
+    !/^(list|mine):/.test(s.scope) ||
+    result.changed?.length !== 1
+  )
+    return false;
+  const next = result.changed[0];
+  const previous = s.tasks.find((t) => t.id === next.id);
+  return (
+    previous &&
+    !previous.archived &&
+    !next.archived &&
+    previous.project === next.project &&
+    previous.rank === next.rank &&
+    !previous.parent &&
+    !next.parent &&
+    (!s.scope.startsWith("mine:") || next.owner === s.me.id)
+  );
+}
+
 export function merge(s: any, result: Result) {
-  const tasks = new Map<number, Task>(s.tasks.map((t) => [t.id, t]));
-  const board = s.board ? { ...s.board } : null;
+  const replaceTasks = result.changed.length > 0 || result.ordered;
+  const tasks = new Map<number, Task>(
+    replaceTasks ? s.tasks.map((t) => [t.id, t]) : [],
+  );
+  let board = s.board ? { ...s.board } : null;
+  let listing = s.listing;
+  let focusOnly = s.focusOnly;
+  if (board && result.project) {
+    // A confirmed Team edit can add an empty stage or remove an unused one.
+    // Surviving lanes retain all downloaded cards and their cursors.
+    const stages = result.project.details.stages;
+    board = Object.fromEntries(
+      workflowStages(Array.isArray(stages) ? stages : []).map((stage) => [
+        stage,
+        Object.hasOwn(board, stage) ? board[stage] : { total: 0, next: null },
+      ]),
+    );
+  }
+  if (board && result.ordered) {
+    // Reordering invalidates every cursor in this lane. Keep other lanes
+    // and their loaded pages intact, and resume here from the new cursor.
+    const { tasks: rows, total, next } = result.ordered;
+    const stage = rows[0].status;
+    for (const [id, task] of tasks)
+      if (!task.archived && task.status === stage) tasks.delete(id);
+    for (const row of rows) tasks.set(row.id, row);
+    board[stage] = { total, next };
+  }
   for (const next of result.changed) {
     const old = tasks.get(next.id);
+    // A deep-linked card may be beyond the first cursor in its old lane.
+    // After a move it belongs in the destination just like any visible card.
+    if (focusOnly?.has(next.id) && old?.status !== next.status) {
+      if (focusOnly === s.focusOnly) focusOnly = new Set(focusOnly);
+      focusOnly.delete(next.id);
+    }
+    if (listing && old && !result.refill) {
+      const delta =
+        Number(next.status === "Done") - Number(old.status === "Done");
+      if (delta) listing = { ...listing, done: listing.done + delta };
+    }
     if (board) {
       if (old && !old.archived)
         board[old.status] = {
@@ -104,9 +180,42 @@ export function merge(s: any, result: Result) {
     .slice(0, 200);
   return {
     ...s,
+    focusOnly,
+    ...(result.ordered?.children && {
+      children: { ...s.children, ...result.ordered.children },
+    }),
     board,
-    tasks: [...tasks.values()].sort(order),
+    listing,
+    ...(result.project && {
+      projects: s.projects.map((p) =>
+        p.id === result.project.id ? result.project : p,
+      ),
+    }),
+    ...(result.membership && {
+      members: [
+        ...s.members.filter(
+          (m) =>
+            m.project !== result.membership.project ||
+            m.user !== result.membership.user,
+        ),
+        result.membership,
+      ],
+    }),
+    tasks:
+      result.refill?.tasks ??
+      (replaceTasks ? [...tasks.values()].sort(order) : s.tasks),
+    ...(result.refill && {
+      listing: result.refill.listing,
+      children: result.refill.children,
+    }),
     revision: result.revision,
+    // Other local writes do not invalidate an open discussion. Full
+    // snapshots from another client always use their own revision.
+    discussionRevision: result.events?.some(
+      (e) => e.action === "Comment" || e.action === "Mention",
+    )
+      ? result.revision
+      : (s.discussionRevision ?? s.revision),
     events,
   };
 }
@@ -115,17 +224,9 @@ export function LaneCards({
   card,
   more,
   rows = false,
-  height = "min(65vh, 900px)",
+  height = { vh: 65, max: 900 },
+  paging = null,
 }) {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const v = useVirtualizer({
-    count: items.length,
-    getScrollElement: () => ref.current,
-    estimateSize: () => (rows ? 56 : 145),
-    overscan: 3,
-    getItemKey: (i) => items[i].id,
-    enabled: items.length > (rows ? 50 : 12),
-  });
   const [loading, setLoading] = React.useState(false);
   const load = async () => {
     if (!more || loading) return;
@@ -144,15 +245,117 @@ export function LaneCards({
   if (items.length <= (rows ? 50 : 12))
     return (
       <>
-        {items.map(card)}
+        {items.map((item) => card(item))}
         {button}
       </>
     );
   return (
+    <VirtualRows {...{ items, card, rows, height, load, button, paging }} />
+  );
+}
+
+// Jumping to the bottom of a long list should not download every
+// intervening page. One query per visible window, including overscan.
+function WindowedRows({ visible, range, paging, items, draw }) {
+  const offset = (index: number) => index - (index % paging.size);
+  const pages = Array.from(
+    new Set<number>(visible.map((row) => offset(row.index))),
+  );
+  const queries = useQueries({
+    queries: pages.filter(Boolean).map((start) => ({
+      queryKey: [...paging.key, start],
+      queryFn: ({ signal }): Promise<Schema["Page"]> =>
+        paging.read(start, signal),
+      staleTime: 30000,
+    })),
+  });
+  const responses = new Map(
+    pages.filter(Boolean).map((start, i) => [start, queries[i]]),
+  );
+  // Overscan includes rows outside the scroller. A retry there would
+  // scroll the list away from the requested item when it receives focus.
+  // Put a prompt in the visible portion of each unavailable page.
+  if (!range) return null;
+  const atEnd = range.endIndex === paging.total - 1;
+  const target = atEnd
+    ? range.endIndex
+    : Math.floor((range.startIndex + range.endIndex) / 2);
+  return visible.map((row) => {
+    const start = offset(row.index);
+    if (!start) return draw(row, items[row.index]);
+    const result = responses.get(start);
+    const t = result.data?.tasks[row.index - start];
+    if (t && !result.isError) return draw(row, t);
+    const firstMissing =
+      start + (result.isError ? 0 : (result.data?.tasks.length ?? 0));
+    const show =
+      row.index >= range.startIndex &&
+      row.index <= range.endIndex &&
+      row.index ===
+        Math.max(firstMissing, Math.min(target, start + paging.size - 1));
+    return draw(
+      row,
+      null,
+      <div style={{ height: 56 }}>
+        {show &&
+          (result.isError || result.data ? (
+            <button
+              style={{ display: "block", height: "100%", width: "100%" }}
+              onClick={() =>
+                result.isError && (result.error as any)?.status !== 409
+                  ? result.refetch()
+                  : paging.refresh()
+              }
+            >
+              Retry loading {paging.label || "timeline"}
+            </button>
+          ) : (
+            <span role="status">Loading {paging.label || "dates"}…</span>
+          ))}
+      </div>,
+    );
+  });
+}
+
+function VirtualRows({ items, card, rows, height, load, button, paging }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const getItemKey = React.useCallback((i: number) => items[i].id, [items]);
+  // Render a first viewport without waiting for an empty scroller to mount.
+  // The virtualizer measures the actual box on mount and on every resize.
+  const [initialRect] = React.useState(() => ({
+    width: 0,
+    height: Math.min((window.innerHeight * height.vh) / 100, height.max),
+  }));
+  const v = useVirtualizer({
+    initialRect,
+    count: paging?.total ?? items.length,
+    getScrollElement: () => ref.current,
+    estimateSize: () => (rows ? 56 : 145),
+    overscan: 3,
+    ...(paging ? { anchorTo: "end" as const } : { getItemKey }),
+  });
+  const visible = v.getVirtualItems();
+  const draw = (row, item, fallback = null) => (
+    <div
+      key={String(row.key)}
+      ref={v.measureElement}
+      data-index={row.index}
+      style={{
+        position: "absolute",
+        top: 0,
+        width: "100%",
+        paddingBottom: rows ? 0 : 10,
+        transform: "translateY(" + row.start + "px)",
+      }}
+    >
+      {item ? card(item) : fallback}
+    </div>
+  );
+  return (
     <div
       ref={ref}
       style={{
-        height,
+        height: `min(${height.vh}vh, ${height.max}px)`,
         overflowY: "auto",
         overflowAnchor: "none",
       }}
@@ -162,22 +365,11 @@ export function LaneCards({
       }}
     >
       <div style={{ height: v.getTotalSize(), position: "relative" }}>
-        {v.getVirtualItems().map((row) => (
-          <div
-            key={String(row.key)}
-            ref={v.measureElement}
-            data-index={row.index}
-            style={{
-              position: "absolute",
-              top: 0,
-              width: "100%",
-              paddingBottom: rows ? 0 : 10,
-              transform: "translateY(" + row.start + "px)",
-            }}
-          >
-            {card(items[row.index])}
-          </div>
-        ))}
+        {paging && paging.total > paging.size ? (
+          <WindowedRows range={v.range} {...{ visible, paging, items, draw }} />
+        ) : (
+          visible.map((row) => draw(row, items[row.index]))
+        )}
       </div>
       {button}
     </div>

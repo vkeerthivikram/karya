@@ -10,6 +10,7 @@ from sqlalchemy import (
     LargeBinary,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.dialects.postgresql import JSONB
 
 Base = declarative_base()
 engine = create_engine(
@@ -68,7 +69,7 @@ class Task(Base):
     status = C(S, default="To do")
     due = C(I)
     version = C(I, default=1)
-    details = C(JSON, default=dict)
+    details = C(JSON().with_variant(JSONB(), "postgresql"), default=dict)
     archived = C(S, default="", index=True)
     rank = C(I, default=0)
     manual = C(I, default=0)

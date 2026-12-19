@@ -45,6 +45,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci && npm run build && npm audit --omit=dev --audit-level=high
+      - run: node tools/test-validation.mjs
       - run: npm ci --prefix tools/firebase --ignore-scripts && npm audit --prefix tools/firebase --audit-level=high
       - run: pip install -r requirements.txt pytest && python -m pytest
       - run: npm ci --prefix tools/contracts && python tools/generate_contracts.py && git diff --exit-code -- src/api.generated.ts
@@ -53,6 +54,7 @@ jobs:
           DATABASE_URL: postgresql+psycopg://postgres:ci-only@localhost/postgres
       - run: pip install pip-audit && pip-audit -r requirements.txt
       - run: docker build -t karya .
+      - run: docker run --rm --network none -e DATABASE_URL=sqlite:// karya python -B -c 'import main; assert main.app.openapi()["paths"]'
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_version: '1.12.2'

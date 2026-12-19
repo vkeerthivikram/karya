@@ -2,6 +2,7 @@
 
 import os, time
 from opentelemetry import trace
+from starlette.datastructures import MutableHeaders
 
 
 def instrument(app, engine):
@@ -20,22 +21,30 @@ def instrument(app, engine):
         provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
         trace.set_tracer_provider(provider)
         SQLAlchemyInstrumentor().instrument(engine=engine)
-    tracer = trace.get_tracer("karya.api")
+    app.add_middleware(timed, tracer=trace.get_tracer("karya.api"))
 
-    @app.middleware("http")
-    async def timed(request, call_next):
-        with tracer.start_as_current_span(
-            request.method, kind=trace.SpanKind.SERVER
-        ) as span:
+
+def timed(asgi_app, tracer):
+    async def handle(scope, receive, send):
+        if scope["type"] != "http":
+            return await asgi_app(scope, receive, send)
+        method = scope["method"]
+        with tracer.start_as_current_span(method, kind=trace.SpanKind.SERVER) as span:
             start = time.perf_counter()
-            response = await call_next(request)
-            route = getattr(request.scope.get("route"), "path", "static")
-            span.update_name(request.method + " " + route)
-            span.set_attribute("http.route", route)
-            span.set_attribute("http.response.status_code", response.status_code)
-            if response.status_code >= 500:
-                span.set_status(trace.StatusCode.ERROR)
-            response.headers["Server-Timing"] = (
-                f"app;dur={(time.perf_counter() - start) * 1000:.2f}"
-            )
-            return response
+
+            async def respond(message):
+                if message["type"] == "http.response.start":
+                    elapsed = (time.perf_counter() - start) * 1000
+                    route = getattr(scope.get("route"), "path", "static")
+                    span.update_name(method + " " + route)
+                    span.set_attribute("http.route", route)
+                    span.set_attribute("http.response.status_code", message["status"])
+                    if message["status"] >= 500:
+                        span.set_status(trace.StatusCode.ERROR)
+                    headers = MutableHeaders(scope=message)
+                    headers["Server-Timing"] = f"app;dur={elapsed:.2f}"
+                await send(message)
+
+            await asgi_app(scope, receive, respond)
+
+    return handle

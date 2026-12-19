@@ -109,7 +109,7 @@ def generate(s, c, u, p, mode, question, selected=0):
         >= 5
     ):
         raise HTTPException(429, "AI quota reached")
-    tasks, workload, total = [], {}, 0
+    tasks, workload, members, total = [], {}, [], 0
     if p:
         visible = s.query(Task).filter_by(project=p, archived="")
         order = context_order(mode, question, selected)
@@ -121,6 +121,14 @@ def generate(s, c, u, p, mode, question, selected=0):
         ).group_by(Task.owner):
             workload[owner] = unfinished
             total += count
+        members = [
+            dict(id=uid, capacity=prefs.get("capacity", 5), open=workload.get(uid, 0))
+            for uid, prefs in s.query(User.id, User.prefs)
+            .join(Member, User.id == Member.user)
+            .filter(Member.active.is_(True), Member.project == p)
+        ]
+    # Commit quota and release the connection before waiting on a provider.
+    # A post-commit membership query would open another transaction.
     c.used += 1
     s.add(Event(actor=u.id, project=p, action="AI request"))
     s.commit()
@@ -130,18 +138,7 @@ def generate(s, c, u, p, mode, question, selected=0):
             mode=mode,
             question=question,
             employee=u.id,
-            members=[
-                dict(
-                    id=v.id,
-                    capacity=v.prefs.get("capacity", 5),
-                    open=workload.get(v.id, 0),
-                )
-                for v in s.query(User)
-                .join(Member, User.id == Member.user)
-                .filter(Member.active == True, Member.project == p)
-            ]
-            if p
-            else [],
+            members=members,
             total_tasks=total,
             selected_task=selected or None,
             truncated=total > len(tasks),

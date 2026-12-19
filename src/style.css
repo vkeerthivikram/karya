@@ -1,4 +1,7 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+/* Keep builds independent of local tools and files outside the UI. */
+@source "./";
+@source "../index.html";
 :root {
   font:
     15px Inter,

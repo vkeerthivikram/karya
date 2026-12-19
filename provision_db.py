@@ -63,7 +63,7 @@ def main(project):
     with engine.connect() as conn:
         if conn.scalar(
             text(
-                "select count(*) from information_schema.tables where table_schema='public' and table_name not in ('mail_jobs','command_receipts','notes','recovery','alembic_version','web_sessions','users','projects','members','tasks','events','config')"
+                "select count(*) from information_schema.tables where table_schema='public' and table_name not in ('task_stage_totals','mail_jobs','command_receipts','notes','recovery','alembic_version','web_sessions','users','projects','members','tasks','events','config')"
             )
         ):
             raise SystemExit("Unexpected tables. Use a dedicated database.")
@@ -102,6 +102,9 @@ def main(project):
             )
             store(project, "karya-db", pool.render_as_string(hide_password=False))
         con.exec_driver_sql("GRANT SELECT, INSERT ON notes TO karya_runtime")
+        con.exec_driver_sql(
+            "GRANT SELECT, INSERT, UPDATE ON task_stage_totals TO karya_runtime"
+        )
         con.exec_driver_sql(
             "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO karya_runtime"
         )

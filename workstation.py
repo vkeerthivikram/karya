@@ -1,9 +1,10 @@
 """Loopback integration environment, with independent authentication and SMTP."""
 
 import json
+import gc
 import asyncio
 from models import Session
-from main import revision, cookie_digest
+from main import LOCAL_REVISION, cookie_digest
 from fastapi.concurrency import run_in_threadpool
 import os, secrets, time, hashlib, smtplib, threading, logging
 from email.message import EmailMessage
@@ -24,7 +25,7 @@ if (
     or make_url(os.environ["DATABASE_URL"]).host != "127.0.0.1"
 ):
     raise RuntimeError("Use local_stack.py")
-from main import app, identity, db, check, session_user, issue_session, check_api
+from main import app, db, check, session_user, issue_session, check_api
 from models import Base, engine, User, now, Recovery, Event, WebSession
 import delivery, ai
 from sqlalchemy import text
@@ -105,7 +106,9 @@ def session(request: Request, s=Depends(db)):
     return session_user(request, s, True)
 
 
-app.dependency_overrides[identity] = session
+# Only this loopback entry point installs local authentication. FastAPI can
+# reuse its dependency graph instead of rebuilding it for overrides on each call.
+app.state.local_identity = session
 
 
 class MailSetup(BaseModel, extra="forbid"):
@@ -373,32 +376,41 @@ signal = asyncio.Condition()
 generation = 0
 
 
-@app.middleware("http")
-async def notify_clients(request, call_next):
-    global generation
-    response = await call_next(request)
-    if (
-        request.method in ("POST", "PATCH")
-        and response.status_code < 300
-        and request.url.path != "/api/renew"
-    ):
-        async with signal:
-            generation += 1
-            signal.notify_all()
-    return response
+def notify_clients(asgi_app):
+    async def handle(scope, receive, send):
+        if (
+            scope["type"] != "http"
+            or scope["method"] not in ("POST", "PATCH")
+            or scope["path"] in ("/api/renew", "/api/quick")
+        ):
+            return await asgi_app(scope, receive, send)
+
+        async def respond(message):
+            global generation
+            if message["type"] == "http.response.start" and message["status"] < 300:
+                async with signal:
+                    generation += 1
+                    signal.notify_all()
+            await send(message)
+
+        await asgi_app(scope, receive, respond)
+
+    return handle
+
+
+app.add_middleware(notify_clients)
 
 
 def current_revision(request):
     with Session() as s:
-        ticket = s.get(WebSession, cookie_digest(request))
+        ticket = s.execute(LOCAL_REVISION, {"digest": cookie_digest(request)}).one_or_none()
         check(ticket and ticket.local and ticket.expires > now(), "Sign in again", 401)
-        user = s.get(User, ticket.user_id)
         check(
-            user and user.role != "suspended" and ticket.authenticated >= user.revoked,
+            ticket.role != "suspended" and ticket.authenticated >= ticket.revoked,
             "Sign in again",
             401,
         )
-        return revision(s, user)
+        return ticket.revision or 0
 
 
 @app.get("/api/local/updates")
@@ -449,6 +461,9 @@ def worker():
 
 delivery.smtp_transport = smtp
 ai.local_vault = vault
+# Pay for tracing the imported dependencies before serving local traffic.
+# Otherwise the first full collection can stall an edit holding task locks.
+gc.collect()
 threading.Thread(target=worker, daemon=True).start()
 
 
