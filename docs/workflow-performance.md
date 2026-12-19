@@ -20,6 +20,21 @@ The independent visit check showed Timeline content in **54 → 37.05 ms** and T
 
 At 12 trials the nearest-rank archive p95 is the single slowest observation per build. In one of the slower 50-task trials, the server took 173.93 ms of the 223.5 ms total. Two separate 100-task trials took 124.2 and 122.9 ms, beyond the earlier maximum of 68.7 ms. All samples are included. The data cannot establish whether these spikes recur under production load.
 
+### Follow-up: bulk archive with wide task descriptions
+
+PostgreSQL now locks only the task ID, creator and version during bulk archive or trash. The update returns the existing public task fields once, in the original request order, without first reading and materializing the full task records. Project membership, row and project locks, relationship and version checks, event ordering, receipts and List refill are unchanged. The query count and wire contract are unchanged. No migration is needed.
+
+Measured the real `POST /api/do/bulk` endpoint through in-process FastAPI TestClient on a cloud development computer with loopback PostgreSQL 17.12. Firebase account lookup and mail scheduling were mocked. Two projects had 15,000 synthetic tasks each with 200- or 3,840-character descriptions. Each case used 12 matched pairs with alternating before/after order after two warm-up pairs. Both versions archived the same task IDs with a committed reset between trials. The fixture checks ordered task/event IDs, full descriptions, incremented versions, cleared reminders and List refill. The comparison changes only the bulk implementation; the database, server and other code are shared.
+
+| Batch | Body chars | Median before → after | Pairs faster |
+|---|---:|---:|---:|
+| 50, with List refill | 200 | 71.69 → 63.59 ms | 8 / 12 |
+| 100, direct API | 200 | 73.63 → 71.61 ms | 8 / 12 |
+| 50, with List refill | 3,840 | 65.93 → 57.64 ms | 9 / 12 |
+| 100, direct API | 3,840 | 72.41 → 62.55 ms | 12 / 12 |
+
+The clearest result was the 100-task batch with long descriptions (13.6% lower median). Short descriptions at 100 tasks showed only a small median difference. This is an endpoint measurement, not a browser or hosted benchmark; it does not establish production tail latency or a whole-app speedup. To reproduce, run migrations into a new loopback database named `perf_archive`, set `DATABASE_URL` to that database, then run `PYTHONPATH=. .venv/bin/python tools/benchmark_archive.py`. The script writes fixture data and reports all measured samples. Drop the disposable database after the run.
+
 ## What changed
 
 * Timeline reads up to 128 tasks at a time in deadline, rank and task ID order. The first window includes project totals, date bounds and child progress. Later pages recheck access and revision. Focused tasks still load their full details.

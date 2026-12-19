@@ -952,6 +952,8 @@ with (
                 Task(
                     project=project,
                     title=str(i),
+                    body=f"Task {i} " + "description " * 300,
+                    details={"custom": f"archive payload {i}"},
                     owner=owner,
                     creator=owner,
                     rank=i,
@@ -984,18 +986,37 @@ with (
         headers = {"Idempotency-Key": f"archive-batch-{size}"}
         if size == 50:
             headers["X-Karya-View"] = f"list:{project}:1"
+        selected = batch[:size][::-1]
         payload = dict(
             project=project,
             action="archive",
-            items=[{"id": row.id, "version": 1} for row in batch[:size]],
+            items=[{"id": row.id, "version": 1} for row in selected],
         )
+        # A late stale item must reject the entire operation and leave the
+        # operation key available for a valid retry.
+        stale = {
+            **payload,
+            "items": [*payload["items"][:-1], {"id": selected[-1].id, "version": 2}],
+        }
+        assert (
+            client.post("/api/do/bulk", headers=headers, json=stale).status_code == 409
+        )
+        with Session() as s:
+            assert (
+                not s.query(Task).filter_by(project=project, archived="archive").count()
+            )
         with sql_budget(f"archive {size}", maximum):
             result = (
                 client.post("/api/do/bulk", headers=headers, json=payload)
                 .raise_for_status()
                 .json()
             )
-        assert len(result["events"]) == len(result["changed"]) == size
+        assert [event["task"] for event in result["events"]] == [t.id for t in selected]
+        assert [field["id"] for field in result["changed"]] == [t.id for t in selected]
+        for row, task in zip(result["changed"], selected):
+            assert row["body"] == task.body and row["details"] == task.details
+            assert row["version"] == 2 and row["archived"] == "archive"
+            assert row["wake"] is None
         if size == 50:
             assert [r["id"] for r in result["refill"]["tasks"]] == [
                 t.id for t in batch[size:]

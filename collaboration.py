@@ -15,6 +15,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, array
 from models import User, Member, Project, Task, Note, Event, now
+from contracts import TaskView
 
 
 def require(test, message="Access denied", status=403):
@@ -510,6 +511,43 @@ def update_selected(s, pid, tasks, **values):
     s.info["changes"]["tasks"].update(by_id)
 
 
+_BULK_TARGET = (
+    Task.project == bindparam("pid"),
+    Task.id == any_(bindparam("ids", type_=ARRAY(Integer))),
+)
+_BULK_REMOVAL_LOCK = (
+    select(Task.id, Task.creator, Task.version)
+    .where(*_BULK_TARGET)
+    .order_by(Task.id)
+    .with_for_update()
+)
+_BULK_REMOVE = (
+    update(Task.__table__)
+    .where(*_BULK_TARGET)
+    .values(archived=bindparam("action"), wake=None, version=Task.version + 1)
+    .returning(*(getattr(Task, name) for name in TaskView.__annotations__))
+)
+
+
+def bulk_remove(s, u, pid, d, ids, manager):
+    # Lock and validate narrow rows. Read wide task bodies and details only
+    # once, when returning the updated task to the client.
+    params = dict(pid=pid, ids=ids, action=d.action)
+    locked = {row.id: row for row in s.execute(_BULK_REMOVAL_LOCK, params)}
+    require(len(locked) == len(ids))
+    conflicts = removal_conflicts(s, pid, ids)
+    for item in d.items:
+        task = locked[item.id]
+        conflict(task.version == item.version, "Task changed. Refresh first.")
+        require(manager or task.creator == u.id)
+        check_removal(task, conflicts)
+    changed = {row["id"]: row for row in s.execute(_BULK_REMOVE, params).mappings()}
+    # UPDATE RETURNING does not guarantee order. Keep the request order for
+    # both the change response and the activity log.
+    s.info["changes"]["tasks"].update((tid, changed[tid]) for tid in ids)
+    return [(tid, None, "Bulk " + d.action) for tid in ids]
+
+
 def bulk(s, u, p, d):
     ids = [item.id for item in d.items]
     require(
@@ -518,6 +556,8 @@ def bulk(s, u, p, d):
         422,
     )
     manager = p.manager == u.id
+    if s.bind.dialect.name == "postgresql" and d.action in ("archive", "trash"):
+        return bulk_remove(s, u, p.id, d, ids, manager)
     # Take the locks in a stable order, but apply the user's changes in order.
     rows = s.scalars(
         select(Task)
