@@ -10,13 +10,31 @@
   line-height: 1.3;
   text-transform: uppercase;
 }
-.viewKicker > i {
+.viewKicker > .plane {
+  width: 18px;
+  height: 16px;
+}
+.app .board .card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.app .cardTop .plane {
   display: inline-block;
-  width: 10px;
-  height: 10px;
-  flex: 0 0 10px;
-  background: currentColor;
-  clip-path: polygon(0 0, 100% 35%, 25% 100%, 35% 54%);
+  width: 18px;
+  height: 16px;
+  color: var(--accent);
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.laneHint {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+}
+.app .laneHint .plane {
+  height: auto;
+  width: 32px;
+  color: var(--accent);
 }
 .viewKicker > svg {
   width: 13px;
@@ -70,7 +88,12 @@
 }
 .app .dawnHeading .miniTrack {
   --track: #714657;
-  --green: #ffd0bb;
+}
+.app .dawnHeading progress::-webkit-progress-value {
+  background: #ffd0bb;
+}
+.app .dawnHeading progress::-moz-progress-bar {
+  background: #ffd0bb;
 }
 .app .dawnHeading .primary {
   position: relative;
@@ -86,24 +109,18 @@
   position: absolute;
   z-index: -1;
 }
-.dawnRidge,
+
+.dawnArt {
+  background: linear-gradient(112deg, #2e1223 32%, #762746 70%, #bb5461);
+}
 .dawnGlow {
   position: absolute;
   inset: 0;
-}
-.dawnRidge {
-  /* Keep only the lower half of the original artwork, below its painted sun. */
-  inset: -97% 0 0;
-  background: #803950 url(/vista.webp) 58% bottom / cover no-repeat;
-  background-blend-mode: luminosity;
-  opacity: 0.79;
-}
-.dawnGlow {
   background: radial-gradient(
-    ellipse at 80% 50%,
-    #ffd0ad 0%,
-    #df735f 24%,
-    transparent 61%
+    ellipse 42% 145% at 78% 96%,
+    #ffda91,
+    #f67a58 40%,
+    transparent 76%
   );
   opacity: var(--morning-light);
   transition: opacity 0.42s ease;
@@ -113,26 +130,78 @@
   content: "";
   inset: 0;
   background: linear-gradient(
-    91deg,
-    #2e1223 0%,
-    #2e1223f3 40%,
-    #42172b91 66%,
-    #42172b29 100%
+    95deg,
+    #2e1223 25%,
+    #2e1223dd 40%,
+    transparent 70%
   );
 }
 .dawnSky {
   position: absolute;
-  inset: 0 0 12%;
-  overflow: hidden;
-  mask-image: linear-gradient(#000 0% 82%, transparent 100%);
+  inset: 0;
+}
+.dawnRidge,
+.dawnRidge::before,
+.dawnRidge::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+.dawnRidge::before {
+  background: linear-gradient(165deg, #46152d 44%, #a13954 76%, #ff986a);
+  clip-path: polygon(
+    0 100%,
+    43% 71%,
+    56% 34%,
+    64% 60%,
+    68% 51%,
+    78% 80%,
+    88% 56%,
+    92% 62%,
+    100% 35%,
+    100% 100%
+  );
+}
+.dawnRidge::after {
+  background: linear-gradient(165deg, #8b3451 48%, #4b1831 80%);
+  clip-path: polygon(
+    0 100%,
+    45% 38%,
+    60% 76%,
+    66% 67%,
+    79% 94%,
+    92% 69%,
+    96% 77%,
+    100% 64%,
+    100% 100%
+  );
+}
+.flight {
+  position: absolute;
+  right: 32%;
+  top: 24%;
+  width: 20%;
+  color: #ffddbd;
+}
+.flight > svg:first-child {
+  width: 100%;
+  height: auto;
+}
+.flight .plane {
+  height: auto;
+  position: absolute;
+  left: 98%;
+  top: -16%;
+  width: 18%;
+  transform: rotate(-8deg);
 }
 .dawnArt:not([data-progress-known]) .dawnSky {
   display: none;
 }
 .dawnSun {
   position: absolute;
-  top: 54%;
-  right: 18%;
+  top: 60%;
+  right: 19%;
   width: clamp(42px, 6vw, 72px);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -141,11 +210,13 @@
   transform: translateY(var(--sun-altitude));
   transition: transform 0.52s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.dawnBirds {
+.app .dawnBirds {
   position: absolute;
-  right: 8%;
-  top: 16%;
-  color: #ffe0be;
+  width: 84px;
+  height: auto;
+  right: 11%;
+  top: 7%;
+  color: #fff1d4;
   z-index: 1;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -208,6 +279,11 @@
 .app .board .card {
   box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
 }
+@media (min-width: 661px) {
+  .app .dawnHeading .characterTitle {
+    max-width: 48%;
+  }
+}
 @media (max-width: 660px) {
   .app .projectHeading.dawnHeading {
     min-height: 0;
@@ -220,21 +296,55 @@
   .app .dawnHeading .primary {
     font-size: 13px;
   }
-  .dawnSun {
-    right: 9%;
-  }
-  .dawnBirds {
-    right: 1%;
-    width: 52px;
+}
+@media (max-width: 1050px) {
+  .flight {
+    display: none;
   }
   .dawnArt::after {
-    background: linear-gradient(
-      91deg,
-      #2e1223 2%,
-      #2e1223f5 50%,
-      #42172bad 82%,
-      #42172b59
-    );
+    background: linear-gradient(95deg, #2e1223 34%, transparent 86%);
+  }
+  .dawnSun {
+    right: 27%;
+  }
+  .app .dawnBirds {
+    right: 17%;
+    width: 60px;
+  }
+}
+@media (max-width: 660px) {
+  .dawnArt::after {
+    background:
+      linear-gradient(#2e1223 0%, #2e1223df 52%, transparent 79%),
+      linear-gradient(90deg, #2e1223 2%, transparent 76%);
+  }
+  .dawnSun {
+    right: 21%;
+    top: 56%;
+    transform: translateY(calc(var(--sun-altitude) * 0.49));
+  }
+  .dawnSky,
+  .dawnRidge,
+  .dawnGlow {
+    inset: auto 0 0;
+    height: 105px;
+  }
+  .dawnSky {
+    z-index: 1;
+  }
+  .dawnRidge {
+    z-index: 2;
+    left: -45%;
+  }
+  .app .dawnHeading .primary {
+    z-index: 3;
+  }
+  .app .dawnBirds {
+    right: 1%;
+    width: 49px;
+    top: auto;
+    bottom: 45px;
+    z-index: 3;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -242,7 +352,7 @@
   .dawnGlow {
     transition: none;
   }
-  .dawnBirds {
+  .app .dawnBirds {
     animation: none;
   }
 }

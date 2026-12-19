@@ -5,6 +5,7 @@ Set KARYA_CHROMIUM to use a system Chromium and KARYA_CAPTURE_DIR for screenshot
 Identity is fixture-only; no live accounts, mail, or hosted services are used.
 """
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import socket
@@ -18,7 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 import httpx
 
 
-def serve(port):
+def serve(port, dist="dist", extra=0):
     from fastapi import Request
     import uvicorn
     import delivery
@@ -37,6 +38,12 @@ def serve(port):
         session.add(Task(id=1, project=1, owner=1, creator=1, title="Write the README", status="Done", due=now() + 86400))
         session.add(Task(id=2, project=1, owner=1, creator=1, title="Check mobile sign-in", status="To do", due=now() + 172800))
 
+        for i in range(3, extra + 3):
+            session.add(Task(
+                id=i, project=1, owner=1, creator=1, title=f"Work {i}",
+                status=("To do", "In progress", "Done")[i % 3], due=now() + 86400,
+            ))
+
     def local_identity(request, session):
         check_api(request)
         return session.get(User, 1)
@@ -50,7 +57,7 @@ def serve(port):
                 path = "index.html"
             return await super().get_response(path, scope)
 
-    app.mount("/", WorkspaceFiles(directory="dist", html=True))
+    app.mount("/", WorkspaceFiles(directory=dist, html=True))
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning", access_log=False)
 
 
@@ -82,7 +89,7 @@ def exercise(base):
             expect(page.locator(".dawnArt")).to_have_attribute("aria-hidden", "true")
             expect(page.locator(".dawnBirds")).to_have_count(0)
             start = page.locator(".dawnSun").evaluate("(el) => el.closest('.dawnArt').style.getPropertyValue('--sun-altitude')")
-            if capture and width != 320:
+            if capture:
                 page.screenshot(path=Path(capture) / f"karya-board-{theme}-{width}.png", animations="disabled")
 
             # Open the card via the keyboard, then use the normal task drawer.
@@ -99,18 +106,27 @@ def exercise(base):
             expect(page.get_by_text("2 of 2 done")).to_be_visible()
             expect(page.get_by_text("Every task is done.", exact=False)).to_be_visible()
             assert page.locator(".dawnSun").evaluate("(el) => el.closest('.dawnArt').style.getPropertyValue('--sun-altitude')") != start
+            assert page.locator(".dawnBirds").bounding_box()["width"] >= 45
             if motion == "reduce":
                 assert page.locator(".dawnSun").evaluate("(e) => getComputedStyle(e).transitionDuration") == "0s"
                 assert page.locator(".dawnBirds").evaluate("(e) => getComputedStyle(e).animationName") == "none"
-            if capture and width != 320:
+            if capture:
                 page.screenshot(path=Path(capture) / f"karya-done-{theme}-{width}.png", animations="disabled")
 
             page.get_by_role("textbox", name="Filter tasks").fill("README")
             expect(page.get_by_text("The sunrise follows the full board.")).to_be_visible()
             expect(page.locator(".dawnBirds")).to_have_count(0)
+            expect(page.locator(".dawnSun")).to_be_hidden()
+            expect(page.locator(".projectStats progress")).to_have_count(0)
             page.get_by_role("button", name="Clear filters").click()
             expect(page.locator(".dawnArt")).to_have_attribute("data-finish", "true")
 
+            context.set_offline(True)
+            expect(page.locator(".dawnBirds")).to_have_count(0)
+            expect(page.locator(".projectStats progress")).to_have_count(0)
+            context.set_offline(False)
+            page.get_by_role("button", name="Refresh workspace").click()
+            expect(page.locator(".dawnBirds")).to_have_count(1)
             page.get_by_role("link", name="Check mobile sign-in", exact=False).click()
             expect(status).to_be_visible()
             with page.expect_response(lambda r: r.url.endswith("/api/tasks/2") and r.request.method == "PATCH") as reopened:
@@ -123,6 +139,10 @@ def exercise(base):
             expect(page.get_by_text("Add the first task", exact=False)).to_be_visible()
             expect(page.locator(".dawnBirds")).to_have_count(0)
 
+            expect(page.locator(".dawnSun")).to_be_hidden()
+            expect(page.locator(".projectStats progress")).to_have_count(0)
+            if capture:
+                page.screenshot(path=Path(capture) / f"karya-empty-{theme}-{width}.png", animations="disabled")
             routes = [
                 ("/dashboard", "Workspace briefing"),
                 ("/my-tasks", "Personal planner"),
@@ -142,14 +162,18 @@ def exercise(base):
                 page.goto(base + route)
                 expect(page.locator(".viewKicker")).to_have_text(label)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, route)
+            page.goto(base + "/projects/999/board")
+            expect(page.get_by_role("heading", name="Page unavailable")).to_be_visible()
+            expect(page.locator(".dawnArt, .projectStats progress")).to_have_count(0)
             assert not errors, errors
             context.close()
-            print(f"{width}px {theme}, motion {motion}: project progress, complete/reopen, filters, empty board, keyboard and 13 surfaces passed", flush=True)
+            print(f"{width}px {theme}, motion {motion}: project progress, complete/reopen, filters, offline recovery, empty and unavailable boards, keyboard and 13 surfaces passed", flush=True)
         browser.close()
 
 
-def run():
-    if not Path("dist/index.html").is_file():
+@contextmanager
+def fixture(dist="dist", extra=0):
+    if not (Path(dist) / "index.html").is_file():
         raise SystemExit("Build Karya first with npm run build.")
     with socket.socket() as socket_probe:
         socket_probe.bind(("127.0.0.1", 0))
@@ -157,7 +181,9 @@ def run():
     base = f"http://127.0.0.1:{port}"
     with tempfile.TemporaryDirectory(prefix="karya-ui-") as folder:
         env = dict(os.environ, DATABASE_URL=f"sqlite:///{folder}/fixture.db")
-        server = subprocess.Popen([sys.executable, "-m", __spec__.name, str(port)], env=env)
+        server = subprocess.Popen(
+            [sys.executable, "-m", __spec__.name, str(port), dist, str(extra)], env=env
+        )
         try:
             for _ in range(100):
                 if server.poll() is not None:
@@ -169,11 +195,15 @@ def run():
                     time.sleep(0.1)
             else:
                 raise TimeoutError("UI fixture did not start")
-            exercise(base)
+            yield base
         finally:
             server.terminate()
             server.wait(timeout=15)
 
 
 if __name__ == "__main__":
-    serve(int(sys.argv[1])) if len(sys.argv) == 2 else run()
+    if len(sys.argv) > 1:
+        serve(int(sys.argv[1]), sys.argv[2], int(sys.argv[3]))
+    else:
+        with fixture() as base:
+            exercise(base)

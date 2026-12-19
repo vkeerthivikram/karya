@@ -79,7 +79,13 @@ import { Timeline, ProjectEdit, Insights, Batch, Plan } from "./Views";
 import { MonthPreview } from "./MonthPreview";
 import { QuickOpen } from "./QuickOpen";
 import { Brand, AuthShell, ThemeButton } from "./AuthShell";
-import { BoardDawn, PaperEmpty, ViewKicker, ViewNote } from "./Character";
+import {
+  BoardDawn,
+  PaperEmpty,
+  Plane,
+  ViewKicker,
+  ViewNote,
+} from "./Character";
 function formatter(
   locale: string | undefined,
   options: Intl.DateTimeFormatOptions,
@@ -423,6 +429,7 @@ const BoardCard = React.memo(function BoardCard({
     >
       <div className="cardTop">
         <small>
+          {wasMoved && <Plane />}
           {t.parent ? "K-" + t.parent + " / " : ""}K-{t.id}
         </small>
         {tag(t)}
@@ -1051,6 +1058,12 @@ function App({ initial }) {
   }
   const [saved, save] = use<string[]>([]);
   const [syncError, offline] = use(false);
+  useEffect(() => {
+    const disconnect = () => offline(true);
+    window.addEventListener("offline", disconnect);
+    if (!navigator.onLine) disconnect();
+    return () => window.removeEventListener("offline", disconnect);
+  }, []);
   const active = !!s;
   useEffect(() => {
     if (!s?.me) return;
@@ -1412,8 +1425,9 @@ function App({ initial }) {
   const showDawnProgress = !!(
     isDawnBoard &&
     !activeFilters &&
-    !loadingList &&
-    (!partial || laneCounts)
+    !syncError &&
+    s.scope === scope &&
+    (laneCounts || (!partial && (scope === "index" || scope === "index:" + id)))
   );
   const pending = admin
     ? s.users.filter((u) => u.role === "pending").length +
@@ -1825,7 +1839,7 @@ function App({ initial }) {
                 <div className="glance horizon">
                   <div>
                     <div className="viewKicker dashboardKicker">
-                      <i aria-hidden="true" />
+                      <Plane />
                       Workspace briefing
                     </div>
                     <h1>
@@ -1990,7 +2004,7 @@ function App({ initial }) {
                   <BoardDawn
                     complete={complete}
                     total={taskCount}
-                    show={showDawnProgress}
+                    show={showDawnProgress && taskCount > 0}
                   />
                 ) : (
                   projectView && (
@@ -2000,7 +2014,7 @@ function App({ initial }) {
                 <div className="characterTitle">
                   {isDawnBoard ? (
                     <div className="viewKicker">
-                      <i aria-hidden="true" />
+                      <Plane />
                       The project horizon
                     </div>
                   ) : (
@@ -2015,15 +2029,17 @@ function App({ initial }) {
                   </h1>
                   {isDawnBoard ? (
                     <p className="viewNote">
-                      {!showDawnProgress
-                        ? "The sunrise follows the full board."
-                        : taskCount === 0
-                          ? "Add the first task to set this project in motion."
-                          : complete === taskCount
-                            ? "Every task is done. You brought the sun up."
-                            : complete === 0
-                              ? "Each finished task brings the sun a little higher."
-                              : "The sun rises as your team closes tasks."}
+                      {syncError
+                        ? "Refresh to check project progress."
+                        : !showDawnProgress
+                          ? "The sunrise follows the full board."
+                          : taskCount === 0
+                            ? "Add the first task to set this project in motion."
+                            : complete === taskCount
+                              ? "Every task is done. You brought the sun up."
+                              : complete === 0
+                                ? "Each finished task brings the sun a little higher."
+                                : "The sun rises as your team closes tasks."}
                     </p>
                   ) : (
                     <ViewNote view={page} />
@@ -2038,16 +2054,21 @@ function App({ initial }) {
                         ))}
                       </span>
                       {countLabel(members.length, "member")}
-                      <span className="miniTrack">
-                        <progress
-                          value={complete}
-                          max={taskCount || 1}
-                          aria-label="Tasks complete"
-                        />
-                      </span>
-                      <span>
-                        {complete} of {taskCount} done
-                      </span>
+                      {(!isDawnBoard ||
+                        (showDawnProgress && taskCount > 0)) && (
+                        <>
+                          <span className="miniTrack">
+                            <progress
+                              value={complete}
+                              max={taskCount || 1}
+                              aria-label="Tasks complete"
+                            />
+                          </span>
+                          <span>
+                            {complete} of {taskCount} done
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -2318,13 +2339,26 @@ function App({ initial }) {
                       />
                       {!ts.length && (
                         <div className="laneEmpty">
-                          {i === 0 ? (
+                          {syncError ? (
+                            "Refresh to check tasks"
+                          ) : loadingList ? (
+                            "Loading tasks…"
+                          ) : activeFilters ? (
+                            "No matching tasks"
+                          ) : i === 0 ? (
                             <button onClick={() => create()}>
                               <Plus />
                               New task
                             </button>
                           ) : i === 1 ? (
-                            "No work in progress"
+                            <span className="laneHint">
+                              <Plane />
+                              {showDawnProgress &&
+                              taskCount > complete &&
+                              x === "In progress"
+                                ? "Move a task here when you start."
+                                : "No work in progress"}
+                            </span>
                           ) : x === "Done" ? (
                             "No completed tasks"
                           ) : (

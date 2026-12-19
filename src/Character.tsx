@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Inbox, Layers3, Sparkles } from "lucide-react";
+import { Inbox, Sparkles } from "lucide-react";
 
 const viewCopy: Record<string, [string, string]> = {
   "My tasks": [
@@ -40,16 +40,27 @@ const viewCopy: Record<string, [string, string]> = {
   ],
 };
 
+export function Plane() {
+  return (
+    <svg
+      className="plane"
+      viewBox="0 0 36 30"
+      aria-hidden="true"
+      fill="currentColor"
+    >
+      <path d="M1 10 35 1 12 15Z M15 18 35 1 25 28Z" />
+      <path opacity=".55" d="M12 15 35 1 15 18 12 25Z" />
+      <path d="m12 25 3-7 4 4Z" />
+    </svg>
+  );
+}
+
 export function ViewKicker({ view }: { view: string }) {
   const copy = viewCopy[view];
   if (!copy) return null;
   return (
     <div className="viewKicker">
-      {view === "AI assistant" ? (
-        <Sparkles aria-hidden="true" />
-      ) : (
-        <i aria-hidden="true" />
-      )}
+      {view === "AI assistant" ? <Sparkles aria-hidden="true" /> : <Plane />}
       {copy[0]}
     </div>
   );
@@ -69,7 +80,7 @@ export function PaperEmpty({
   detail?: string;
   inbox?: boolean;
 }) {
-  const Icon = inbox ? Inbox : Layers3;
+  const Icon = inbox ? Inbox : Plane;
   return (
     <div className="paperEmpty">
       <span className="paperSeal" aria-hidden="true">
@@ -96,7 +107,7 @@ export function BoardDawn({
     show && total > 0 ? Math.max(0, Math.min(1, complete / total)) : 0;
   const finish = show && total > 0 && complete === total;
   const style = {
-    "--sun-altitude": `${35 - 73 * share}px`,
+    "--sun-altitude": `${17 - 79 * share}px`,
     "--morning-light": 0.26 + 0.68 * share,
   } as CSSProperties;
   return (
@@ -107,11 +118,23 @@ export function BoardDawn({
       style={style}
       aria-hidden="true"
     >
-      <span className="dawnRidge" />
       <span className="dawnGlow" />
       <span className="dawnSky">
         <span className="dawnSun" />
       </span>
+      <span className="dawnRidge" />
+      <div className="flight">
+        <svg viewBox="0 0 200 74" fill="none">
+          <path
+            d="M1 69C59 63 111 16 81 13S66 99 198 2"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeDasharray="4 6"
+            strokeLinecap="round"
+          />
+        </svg>
+        <Plane />
+      </div>
       {finish && (
         <svg
           className="dawnBirds"
