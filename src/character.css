@@ -1,0 +1,248 @@
+/* Small folded-paper details extend the existing Carbon & Rose system. */
+.app .viewKicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.075em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.viewKicker > i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 35%, 25% 100%, 35% 54%);
+}
+.viewKicker > svg {
+  width: 13px;
+  height: 13px;
+}
+.app .viewNote {
+  color: var(--quiet);
+  font-size: 13px;
+  max-width: 50ch;
+  margin: 4px 0 0;
+}
+.app .characterTitle > h1 {
+  margin-block: 4px 0;
+  overflow-wrap: anywhere;
+}
+.app .characterHeading {
+  padding: 5px 0 11px;
+  min-width: 0;
+}
+.app .horizon .dashboardKicker {
+  margin-bottom: 9px;
+  color: inherit;
+}
+.app .projectHeading.dawnHeading {
+  align-items: center;
+  background: #391629;
+  border-radius: 16px;
+  color: #fff4f8;
+  isolation: isolate;
+  margin-bottom: 5px;
+  min-height: 155px;
+  padding: 22px clamp(17px, 3vw, 30px);
+  position: relative;
+}
+.app .dawnHeading .characterTitle {
+  position: relative;
+}
+.app .dawnHeading :is(.viewKicker, .viewNote, .projectStats) {
+  color: #fce3eb;
+}
+.app .dawnHeading .viewKicker {
+  color: #ffc9ad;
+}
+.app .dawnHeading h1 {
+  color: #fff4f8;
+  font-size: clamp(24px, 3.4vw, 38px);
+  max-width: 25ch;
+}
+.app .dawnHeading .projectStats {
+  margin-top: 10px;
+}
+.app .dawnHeading .miniTrack {
+  --track: #714657;
+  --green: #ffd0bb;
+}
+.app .dawnHeading .primary {
+  position: relative;
+}
+.app .dawnHeading .primary:focus-visible {
+  outline-color: #fff4f8;
+}
+.app .dawnHeading > .dawnArt {
+  border-radius: inherit;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+.dawnRidge,
+.dawnGlow {
+  position: absolute;
+  inset: 0;
+}
+.dawnRidge {
+  /* Keep only the lower half of the original artwork, below its painted sun. */
+  inset: -97% 0 0;
+  background: #803950 url(/vista.webp) 58% bottom / cover no-repeat;
+  background-blend-mode: luminosity;
+  opacity: 0.79;
+}
+.dawnGlow {
+  background: radial-gradient(
+    ellipse at 80% 50%,
+    #ffd0ad 0%,
+    #df735f 24%,
+    transparent 61%
+  );
+  opacity: var(--morning-light);
+  transition: opacity 0.42s ease;
+}
+.dawnArt::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  background: linear-gradient(
+    91deg,
+    #2e1223 0%,
+    #2e1223f3 40%,
+    #42172b91 66%,
+    #42172b29 100%
+  );
+}
+.dawnSky {
+  position: absolute;
+  inset: 0 0 12%;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 0% 82%, transparent 100%);
+}
+.dawnArt:not([data-progress-known]) .dawnSky {
+  display: none;
+}
+.dawnSun {
+  position: absolute;
+  top: 54%;
+  right: 18%;
+  width: clamp(42px, 6vw, 72px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(155deg, #fff2b8, #ffae83 78%);
+  box-shadow: 0 0 24px #ffc48a96;
+  transform: translateY(var(--sun-altitude));
+  transition: transform 0.52s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.dawnBirds {
+  position: absolute;
+  right: 8%;
+  top: 16%;
+  color: #ffe0be;
+  z-index: 1;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  animation: dawnFlight 0.55s ease-out both;
+}
+@keyframes dawnFlight {
+  from {
+    opacity: 0;
+    transform: translate(-12px, 8px);
+  }
+}
+.app .paperEmpty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--paper) 74%, var(--bg));
+  padding: 12px;
+  margin-block: 9px 13px;
+}
+.app .paperEmpty p.noTasks {
+  margin: 0;
+  color: var(--ink);
+}
+.app .paperEmpty small {
+  color: var(--quiet);
+  display: block;
+  margin-top: 3px;
+}
+.paperSeal {
+  width: 35px;
+  height: 35px;
+  flex: 0 0 35px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--sel);
+  border-radius: 9px 3px 9px 9px;
+}
+.paperSeal svg {
+  width: 17px;
+  height: 17px;
+}
+.app .board .lane > h3 {
+  position: relative;
+}
+.app .board .lane > h3::after {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: -4px;
+  width: 13px;
+  height: 5px;
+  content: "";
+  background: var(--line);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  pointer-events: none;
+}
+.app .board .card {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+}
+@media (max-width: 660px) {
+  .app .projectHeading.dawnHeading {
+    min-height: 0;
+    padding: 14px;
+    flex-wrap: wrap;
+  }
+  .app .dawnHeading .characterTitle {
+    flex: 1 0 100%;
+  }
+  .app .dawnHeading .primary {
+    font-size: 13px;
+  }
+  .dawnSun {
+    right: 9%;
+  }
+  .dawnBirds {
+    right: 1%;
+    width: 52px;
+  }
+  .dawnArt::after {
+    background: linear-gradient(
+      91deg,
+      #2e1223 2%,
+      #2e1223f5 50%,
+      #42172bad 82%,
+      #42172b59
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dawnSun,
+  .dawnGlow {
+    transition: none;
+  }
+  .dawnBirds {
+    animation: none;
+  }
+}

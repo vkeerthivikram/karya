@@ -79,6 +79,7 @@ import { Timeline, ProjectEdit, Insights, Batch, Plan } from "./Views";
 import { MonthPreview } from "./MonthPreview";
 import { QuickOpen } from "./QuickOpen";
 import { Brand, AuthShell, ThemeButton } from "./AuthShell";
+import { BoardDawn, PaperEmpty, ViewKicker, ViewNote } from "./Character";
 function formatter(
   locale: string | undefined,
   options: Intl.DateTimeFormatOptions,
@@ -1406,6 +1407,14 @@ function App({ initial }) {
     listing?.done ??
     laneCounts?.Done?.total ??
     (projectView ? tasks.filter((t) => t.status === "Done").length : 0);
+  const isDawnBoard =
+    projectView && page === "Board" && !project.details.archived;
+  const showDawnProgress = !!(
+    isDawnBoard &&
+    !activeFilters &&
+    !loadingList &&
+    (!partial || laneCounts)
+  );
   const pending = admin
     ? s.users.filter((u) => u.role === "pending").length +
       s.members.filter((m) => m.pending).length
@@ -1522,13 +1531,19 @@ function App({ initial }) {
         )}
       />
     ) : (
-      <p className="noTasks">
+      <PaperEmpty
+        detail={
+          activeFilters && !day
+            ? "Try clearing a filter to widen the view."
+            : undefined
+        }
+      >
         {q || owner || pr || due
           ? "No tasks match these filters."
           : page === "My tasks"
             ? "You have no assigned tasks."
             : emptyText}
-      </p>
+      </PaperEmpty>
     );
   }
   const membershipLabels = new Map([
@@ -1809,6 +1824,10 @@ function App({ initial }) {
               <>
                 <div className="glance horizon">
                   <div>
+                    <div className="viewKicker dashboardKicker">
+                      <i aria-hidden="true" />
+                      Workspace briefing
+                    </div>
                     <h1>
                       {startScreen ? "Welcome to Karya" : "Welcome, " + me.name}
                     </h1>
@@ -1958,11 +1977,35 @@ function App({ initial }) {
                 )}
               </>
             ) : (
-              <section className={projectView ? "projectHeading" : ""}>
-                {projectView && (
-                  <div className="projectArt valley" aria-hidden="true" />
+              <section
+                className={
+                  isDawnBoard
+                    ? "projectHeading dawnHeading"
+                    : projectView
+                      ? "projectHeading"
+                      : "characterHeading"
+                }
+              >
+                {isDawnBoard ? (
+                  <BoardDawn
+                    complete={complete}
+                    total={taskCount}
+                    show={showDawnProgress}
+                  />
+                ) : (
+                  projectView && (
+                    <div className="projectArt valley" aria-hidden="true" />
+                  )
                 )}
-                <div>
+                <div className="characterTitle">
+                  {isDawnBoard ? (
+                    <div className="viewKicker">
+                      <i aria-hidden="true" />
+                      The project horizon
+                    </div>
+                  ) : (
+                    <ViewKicker view={page} />
+                  )}
                   <h1>
                     {personal || page === "AI assistant"
                       ? page === "All dates"
@@ -1970,6 +2013,21 @@ function App({ initial }) {
                         : page
                       : project?.name}
                   </h1>
+                  {isDawnBoard ? (
+                    <p className="viewNote">
+                      {!showDawnProgress
+                        ? "The sunrise follows the full board."
+                        : taskCount === 0
+                          ? "Add the first task to set this project in motion."
+                          : complete === taskCount
+                            ? "Every task is done. You brought the sun up."
+                            : complete === 0
+                              ? "Each finished task brings the sun a little higher."
+                              : "The sun rises as your team closes tasks."}
+                    </p>
+                  ) : (
+                    <ViewNote view={page} />
+                  )}
                   {projectView && (
                     <div className="projectStats">
                       <span className="faces">
@@ -2013,7 +2071,9 @@ function App({ initial }) {
                   </button>
                 )}
                 {!s.projects.length && (
-                  <p className="noTasks">You don’t have any projects yet.</p>
+                  <PaperEmpty detail="Projects bring related tasks and teammates together.">
+                    You don’t have any projects yet.
+                  </PaperEmpty>
                 )}
                 {s.projects.map((p) => (
                   <Link
@@ -2144,7 +2204,7 @@ function App({ initial }) {
             {page === "Archive" && !loadingList && (
               <>
                 <h2>Archive and trash</h2>
-                {!tasks.length && <p>No archived tasks.</p>}
+                {!tasks.length && <PaperEmpty>No archived tasks.</PaperEmpty>}
                 <LaneCards
                   paging={projectPaging("archive", archive)}
                   items={tasks}
@@ -2380,7 +2440,12 @@ function App({ initial }) {
                   </button>
                 )}
                 {!notifications.length && (
-                  <p className="noTasks">No notifications yet.</p>
+                  <PaperEmpty
+                    inbox
+                    detail="Assignments, mentions and reminders will appear here."
+                  >
+                    No notifications yet.
+                  </PaperEmpty>
                 )}
                 {events(notifications)}
                 <h2>Recent activity</h2>

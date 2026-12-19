@@ -5,6 +5,7 @@ import "./entrance.css";
 import "./workspace.css";
 import "./interior.css";
 import "./rose.css";
+import "./character.css";
 
 // Signed-in visits get the public client configuration with the first
 // workspace read. Keep the separate read for sign-in and older API servers.
