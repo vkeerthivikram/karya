@@ -4,7 +4,7 @@ Karya lets teams assign tasks and subtasks to different people, each with their 
 
 [**Original MP4 (4 min 12 sec)**](docs/media/karya-tour.mp4) · [23-second preview](docs/media/karya.webm) · [Run a live demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Infrastructure](docs/infra.md) · [Deployment](docs/deployment.md)
 
-https://github.com/user-attachments/assets/a8209cde-399c-457d-88b0-5d8a1a5b0258
+https://github.com/user-attachments/assets/d6b33b2f-c248-4382-a8d4-7546bd908f0b
 
 In the tour, Drew joins the project, Asha splits the work and Noor closes an overdue review. When Jess approves Drew's removal, Drew tries the saved link again and Asha checks who inherited the unfinished task.
 
