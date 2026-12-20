@@ -1,6 +1,8 @@
 # Karya architecture and release guide
 
-![Architecture](architecture.svg)
+![React uses Firebase Auth and Hosting. Cloud Run handles API calls and reminder callbacks, stores data in Neon and calls Resend and the configured AI provider.](diagrams/architecture.png)
+
+[Full-size image](diagrams/architecture.png) · [Editable Excalidraw file](diagrams/architecture.excalidraw)
 
 ## Boundaries
 

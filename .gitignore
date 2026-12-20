@@ -36,3 +36,6 @@ docs/walkthrough.html
 docs/*.pdf
 docs/*.png
 .neon
+
+# Published walkthrough only
+!docs/media/karya.webm
