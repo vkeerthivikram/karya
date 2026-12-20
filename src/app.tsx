@@ -735,6 +735,29 @@ function App({ initial }) {
   const saving = React.useRef(false);
   const attempt = React.useRef<{ payload: string; key: string } | null>(null);
   const assistantView = React.useRef(0);
+  function workspaceQuery(next: string) {
+    return {
+      queryKey: ["workspace", s.me.id, next],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api("state", undefined, true, "", next, { signal }),
+    };
+  }
+  function searchTasks(value: string) {
+    // A paged List cannot answer even a single match locally. Start its
+    // catalog read on input so route rendering can overlap the request.
+    // The effect below owns cancellation, errors and applying the result.
+    if (page === "List" && s.listing && s.scope === scope && !busy && value) {
+      const query = new URLSearchParams(params);
+      query.delete("page");
+      query.set("q", value);
+      const next = scopeFor({
+        pathname: loc.pathname,
+        search: query.toString(),
+      });
+      if (catalogFilter(next)) void cache.prefetchQuery(workspaceQuery(next));
+    }
+    filter({ q: value });
+  }
   const epoch = React.useRef(0);
   useEffect(() => {
     if (!s?.scope || s.scope === scope || busy || page === "Entry") return;
@@ -746,13 +769,9 @@ function App({ initial }) {
       return;
     }
     const seq = ++epoch.current;
-    const queryKey = ["workspace", s.me.id, scope];
+    const query = workspaceQuery(scope);
     cache
-      .fetchQuery({
-        queryKey,
-        queryFn: ({ signal }) =>
-          api("state", undefined, true, "", scope, { signal }),
-      })
+      .fetchQuery(query)
       .then((x) => {
         if (seq === epoch.current) {
           S(x);
@@ -764,7 +783,7 @@ function App({ initial }) {
       });
     return () => {
       epoch.current++;
-      void cache.cancelQueries({ queryKey, exact: true });
+      void cache.cancelQueries({ queryKey: query.queryKey, exact: true });
     };
   }, [scope, s?.scope, busy, page]);
   async function more(stage: string) {
@@ -2276,7 +2295,7 @@ function App({ initial }) {
                       title="Press / to filter by task title, ID, labels or custom fields"
                       placeholder="Filter by title or ID…  /"
                       value={q}
-                      onChange={(e) => filter({ q: e.target.value })}
+                      onChange={(e) => searchTasks(e.target.value)}
                     />
                   </label>
                   <select
