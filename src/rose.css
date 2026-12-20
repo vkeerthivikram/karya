@@ -315,61 +315,6 @@
 .app article {
   padding-top: 28px;
 }
-.app .horizon {
-  background: #301b24;
-  border-radius: 16px;
-  isolation: isolate;
-  display: block;
-}
-.app .horizon .valley {
-  display: block;
-  position: absolute;
-  inset: 0;
-  height: auto;
-  mask-image: none;
-  background: #74384e url(/vista.webp) center 49% / cover no-repeat;
-  background-blend-mode: luminosity;
-  opacity: 1;
-}
-.app .horizon > div:first-child {
-  padding: 35px 38px;
-  max-width: 65%;
-}
-.app .horizon h1 {
-  color: #fff;
-  font-size: 39px;
-  letter-spacing: -0.035em;
-  line-height: 1.16;
-}
-.app .horizon p {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: #f6dfe7;
-  font-size: 14px;
-  margin: 10px 0 23px;
-}
-.app .horizon p svg {
-  height: 15px;
-  width: 15px;
-}
-.app .horizon button {
-  background: #fff;
-  color: #30151d;
-  border: 0;
-  box-shadow: none;
-  font-size: 13px;
-  gap: 8px;
-  min-height: 38px;
-  padding-inline: 14px;
-}
-.app .horizon button:hover:enabled {
-  background: #ffe2eb;
-}
-.horizon .primary b {
-  background: #ffe2eb;
-  color: #9f214a;
-}
 .startGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(268px, 31%);
@@ -793,13 +738,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .app .onboarding button > svg:last-child,
-  .app .horizon button svg:last-child {
-    transition: transform 0.18s var(--settle);
-  }
   .app .onboarding button:hover > svg:last-child,
-  .app .horizon button:hover svg:last-child {
-    transform: translateX(4px);
-  }
   .app .board .card {
     transition:
       transform 0.16s var(--settle),
@@ -837,12 +776,6 @@
   }
   .entryBody h1 {
     font-size: 40px;
-  }
-  .app .horizon > div:first-child {
-    padding: 28px;
-  }
-  .app .horizon h1 {
-    font-size: 34px;
   }
 }
 @media (max-width: 900px) {
@@ -916,21 +849,6 @@
     grid-template-columns: minmax(0, 1fr);
     margin-top: 24px;
   }
-  .app .horizon .valley {
-    background-position: 67% center;
-    opacity: 0.82;
-  }
-  .app .horizon > div:first-child {
-    padding: 23px;
-    max-width: 72%;
-  }
-  .app .horizon h1 {
-    font-size: 30px;
-  }
-  .app .horizon p {
-    font-size: 13px;
-    margin: 9px 0 16px;
-  }
   .monthPreview {
     padding-inline: 16px;
   }
@@ -957,46 +875,11 @@
     min-height: 42px;
   }
 }
-@media (max-width: 520px) {
-  .app .horizon .valley {
-    background-position: 58% center;
-  }
-  .app .horizon > div:first-child {
-    padding: 22px 18px;
-    max-width: 74%;
-  }
-  .app .horizon h1 {
-    font-size: 26px;
-  }
-  .app .horizon p {
-    font-size: 12px;
-  }
-  .app .horizon button {
-    min-height: 40px;
-  }
-  .app .horizon .valley::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      90deg,
-      #301b24 0%,
-      #301b24a6 48%,
-      transparent 84%
-    );
-  }
-}
 @media (max-width: 360px) {
   .entryBody h1 {
     font-size: 32px;
   }
   .trust {
     font-size: 11.5px;
-  }
-  .app .horizon h1 {
-    font-size: 23px;
-  }
-  .app .horizon > div:first-child {
-    max-width: 80%;
   }
 }

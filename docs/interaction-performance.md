@@ -97,7 +97,7 @@ Each build had one excluded warm-up and three trials. Dashboard waits for the di
 
 ### Cold home and archive checks
 
-The first cold home comparison slowed from 143.3 to 165.6 ms. The signed-in home route now mounts the loaded board directly. Sign-in, legacy task links, approval and empty workspaces retain their existing entry flow.
+The first cold home comparison slowed from 143.3 to 165.6 ms. The measured build mounted the loaded board directly. These timings predate the role dashboards now served at home. Sign-in, legacy task links, approval and empty workspaces retain their existing entry flow.
 
 After that change, we tested five fresh databases per build and alternated which build ran first. List ready starts at navigation. List archive starts after selection and waits for the committed response, replacement rows and two frame callbacks. The API then archives another 100 tasks. All 150 rows and events are checked in PostgreSQL.
 

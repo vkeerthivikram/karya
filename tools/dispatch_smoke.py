@@ -34,8 +34,96 @@ def exercise(base, browser):
         page.goto(base + path)
         return page
 
+    def check_task_links(page, expected):
+        for index, ids in enumerate(expected):
+            page.locator(".homeStats a").nth(index).click()
+            expect(page.locator(".dashboardDetail h1")).to_contain_text(" · " + str(len(ids)))
+            expect(page.locator(".dashboardDetail .taskRow")).to_have_count(len(ids))
+            assert sorted(page.locator(".dashboardDetail .taskRow").evaluate_all(
+                "(els) => els.map(el => Number(el.dataset.taskId))"
+            )) == ids
+            capture(page, f"detail-{ids[0] if ids else 'empty'}")
+            page.go_back()
+            page.wait_for_url(base + "/dashboard")
+
     board = "/projects/1/board"
-    lead = visit(1, "/dashboard")
+    for uid, role, totals, target in (
+        (2, "member", ["2", "0", "2", "1"], "/my-tasks"),
+        (3, "admin", ["1", "1", "1", "2"], "/admin/approvals"),
+    ):
+        home = visit(uid, "/", 320)
+        home.wait_for_url(base + "/dashboard")
+        if uid == 2:
+            expect(home.locator(".homeStats dd")).to_have_text(totals)
+        else:
+            expect(home.locator(".pendingTotal strong")).to_have_text(totals[0])
+            expect(home.locator(".roleKey b")).to_have_text(["1", totals[1], totals[2], "0"])
+            expect(home.locator(".ownerGraph b")).to_have_text(totals[3])
+        capture(home, "dashboard-" + role)
+        if uid == 2:
+            check_task_links(home, [[3, 6], [], [3, 6], [3]])
+        else:
+            for index, (path, count) in enumerate([
+                ("approvals", 1), ("users?role=manager", 1),
+                ("users?role=member", 1), ("ownership", 2),
+            ]):
+                home.get_by_role("link", name=["Pending requests", "Managers", "Employees", "Project ownership"][index]).click()
+                home.wait_for_url(base + "/admin/" + path)
+                expect(home.locator(".settingPanel .row")).to_have_count(count)
+                home.go_back()
+                home.wait_for_url(base + "/dashboard")
+            expect(home.locator(".beaconBeam")).to_have_css("animation-name", "lightSweep")
+            home.emulate_media(reduced_motion="reduce")
+            expect(home.locator(".beaconBeam")).to_have_css("animation-name", "none")
+            home.locator(".roleKey").first.focus()
+            expect(home.locator(".wheelCenter b")).to_have_text("33%")
+            for selector, path in [
+                (".roleKey:first-child", "users?role=admin"),
+                (".ownerGraph a", "ownership?manager=1"),
+                (".quota", "ai"),
+                (".controlTop a", "audit"),
+            ]:
+                home.locator(selector).click()
+                home.wait_for_url(base + "/admin/" + path)
+                expect(home.locator(".settingPanel")).to_be_visible()
+                home.go_back()
+            for label, path, count in [
+                ("Account requests", "approvals?kind=account", 1),
+                ("Project membership", "approvals?kind=membership", 0),
+                ("Suspended accounts", "users?role=suspended", 0),
+            ]:
+                home.get_by_role("link", name=label).click()
+                home.wait_for_url(base + "/admin/" + path)
+                expect(home.locator(".settingPanel h2")).to_contain_text(" · " + str(count))
+                home.go_back()
+        home.locator(".horizon .primary").click()
+        home.wait_for_url(base + target)
+        home.close()
+    lead = visit(1, "/")
+    lead.wait_for_url(base + "/dashboard")
+    expect(lead.locator(".homeStats dd")).to_have_text(["4", "1", "1", "2", "33%"])
+    capture(lead, "dashboard-manager")
+    check_task_links(lead, [[2, 3, 5, 6], [3], [3], [1, 4]])
+    lead.get_by_role("link", name="Noor Ali · 2 open tasks").click()
+    expect(lead.locator(".dashboardDetail h1")).to_have_text("Open tasks · Noor Ali · 2")
+    lead.locator(".prioritySummary button").last.click()
+    expect(lead.locator(".dashboardDetail .taskRow")).to_have_count(0)
+    lead.locator(".prioritySummary button").first.click()
+    lead.locator(".dashboardDetail .taskRow").first.click()
+    expect(lead.locator(".taskPanel")).to_be_visible()
+    lead.go_back()
+    expect(lead.locator(".dashboardDetail .taskRow")).to_have_count(2)
+    lead.locator(".returnDashboard").click()
+    lead.locator(".sparkBars a").last.click()
+    expect(lead.locator(".dashboardDetail h1")).to_have_text("Recent completions · 0")
+    lead.go_back()
+    print("All dashboard totals, role directories, workload, priority, task return and completion history passed")
+    lead.locator(".week button").nth(2).click()
+    lead.locator(".deadlineDetail").click()
+    expect(lead.locator(".dashboardDetail .taskRow")).to_have_count(1)
+    expect(lead.locator(".dashboardDetail .taskRow")).to_have_attribute("data-task-id", "2")
+    lead.go_back()
+    lead.locator(".week button").nth(2).click()
     lead.get_by_role("button", name="1 overdue").click()
     expect(lead.locator("#overdue")).to_be_focused()
     lead.goto(base + board)
@@ -162,8 +250,50 @@ def exercise(base, browser):
     print("Pending, denied admin and inaccessible project, six admin panels, local login and registration rendering passed")
 
 
+def dashboard_actions(base, browser):
+    lead = browser.new_page(reduced_motion="reduce")
+    lead.goto(base + "/dashboard")
+    expect(lead.locator(".heatCell").first).to_have_css("animation-name", "none")
+    lead.locator(".heatCell", has_text="1").first.click()
+    expect(lead.locator(".dashboardDetail .taskRow")).to_have_count(1)
+    lead.go_back()
+    assign = lead.get_by_label("Assign Review the release notes")
+    with lead.expect_response("**/api/do/bulk") as change:
+        assign.select_option("1")
+    assert change.value.ok
+    expect(assign).to_have_value("1")
+    assign.select_option("2")
+    expect(assign).to_have_value("2")
+    lead.close()
+    page = browser.new_page(extra_http_headers={"X-Fixture-User": "2"}, reduced_motion="no-preference")
+    page.goto(base + "/dashboard")
+    expect(page.locator(".personalQueue")).to_be_visible()
+    expect(page.locator(".teamLayout, .insightGrid")).to_have_count(0)
+    page.locator(".flightDay").first.click()
+    expect(page.locator(".dashboardDetail .taskRow")).to_have_attribute("data-task-id", "6")
+    page.go_back()
+    status = page.get_by_label("Status for Prepare demo accounts")
+    page.route("**/api/tasks/6", lambda route: route.fulfill(status=409, json={"detail":"Task changed"}), times=1)
+    status.select_option("Done")
+    expect(page.get_by_role("alert")).to_contain_text("Task changed")
+    expect(status).to_have_value("In progress")
+    expect(page.locator(".landed")).to_have_count(0)
+    page.get_by_role("alert").click()
+    with page.expect_response("**/api/tasks/6") as patch:
+        status.select_option("Done")
+    assert patch.value.ok
+    expect(page.locator(".progressFlight.landed .plane")).to_have_css("animation-name", "loopFlight")
+    expect(page.locator(".flightRing")).to_contain_text("1 of 2")
+    page.locator(".progressFlight").click()
+    expect(page.locator(".dashboardDetail .taskRow")).to_have_attribute("data-task-id", "6")
+    page.close()
+    print("Daily workload, delegation, personal deadlines, failed save rollback, completion animation and reduced motion passed")
+
+
 if __name__ == "__main__":
     with fixture(viewer=1) as base, sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.getenv("KARYA_CHROMIUM"))
+        with fixture(viewer=1) as isolated:
+            dashboard_actions(isolated, browser)
         exercise(base, browser)
         browser.close()

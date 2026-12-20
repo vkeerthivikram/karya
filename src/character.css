@@ -405,14 +405,6 @@
 .saveStrip {
   flex-wrap: wrap;
 }
-.briefActions button + button {
-  background: #391629;
-  color: #fff4f8;
-  border: 1px solid #ffccbb88;
-}
-.app .briefActions button + button:hover:enabled {
-  color: #391629;
-}
 .app .mineOnly[aria-pressed="true"],
 .app .ledgerTools [aria-pressed="true"] {
   background: var(--sel);

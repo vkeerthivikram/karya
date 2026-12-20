@@ -49,7 +49,22 @@ export function coveredDay(state, scope: string) {
   if (index === -1 || days[index + 1] !== high) return;
   const total = o.week[index];
   if (total === o.total - o.done)
-    return { overview: { ...o, total, done: 0, day: [low, high] } };
+    return {
+      overview: {
+        ...o,
+        total,
+        done: 0,
+        day: [low, high],
+        ...(o.project_progress && {
+          my_done: 0,
+          project_progress: Object.fromEntries(
+            Object.entries(o.project_progress).map(
+              ([id, pair]: [string, number[]]) => [id, [pair[0] - pair[1], 0]],
+            ),
+          ),
+        }),
+      },
+    };
   const available = state.tasks.filter(
     (t) => t.status !== "Done" && t.due >= low && t.due < high,
   ).length;
@@ -105,7 +120,7 @@ export function scopeFor(loc: { pathname: string; search: string }) {
       ? new URLSearchParams(search).get("task")
       : /^\/tasks\/(\d+)$/.exec(pathname)?.[1];
   if (task && /^[1-9]\d{0,9}$/.test(task)) return "task:" + task;
-  if (["/", "/login", "/register"].includes(pathname)) return "home";
+  if (["/", "/login", "/register"].includes(pathname)) return "overview";
   if (pathname === "/inbox" || pathname === "/admin/audit") return "activity";
   if (
     pathname === "/projects" ||
@@ -121,6 +136,10 @@ export function scopeFor(loc: { pathname: string; search: string }) {
   const page = params.get("page") || "1";
   const paged = !filtered && /^\d{1,8}$/.test(page);
   if (paged && pathname === "/my-tasks") return "mine::" + page;
+  // Detail lists need every matching row, including completed tasks and
+  // risks beyond the eight-item overview. Text searches need label fields.
+  if (pathname === "/dashboard" && params.has("metric"))
+    return params.get("q") ? "index" : "schedule";
   if (!filtered && pathname === "/dashboard") {
     const selected = params.get("day");
     if (!selected) return "overview";

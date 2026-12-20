@@ -1,3 +1,8 @@
+import { AdminDashboard } from "./AdminDashboard";
+import { TeamDashboard, PersonalDashboard } from "./RoleDashboard";
+import { DashboardDetail } from "./DashboardDetail";
+import { dashboardLink, metricFor } from "./dashboard";
+import { HomeStats } from "./HomeStats";
 import {
   calendarMonth,
   catalogFilter,
@@ -206,8 +211,6 @@ async function api<T>(
   if (path === "state" && x.tasks) {
     x.scope = scope;
     if (x.overview || x.calendar) x.receivedAt = now();
-    if (scope === "home")
-      x.scope = x.board ? "board:" + x.projects[0].id : "summary";
     if (x.board) {
       if (scope.startsWith("task:"))
         x.focusOnly = new Set(x.tasks.map((task) => task.id));
@@ -317,7 +320,7 @@ const pages: any[] = [
   ["AI assistant", Sparkles],
   ["Settings", Settings],
 ];
-function StatusSummary({ tasks, overview }) {
+function StatusSummary({ tasks, overview, params }) {
   const total = overview?.total ?? tasks.length;
   const counts = overview
     ? [overview.todo, total - overview.todo - overview.done, overview.done]
@@ -330,7 +333,20 @@ function StatusSummary({ tasks, overview }) {
       {stages.map((stage, i) => (
         <span key={stage}>
           <em className={"dot d" + i} />
-          {stage} <b>{counts[i]}</b>
+          {params ? (
+            <Link
+              to={dashboardLink(
+                params,
+                (["todo", "underway", "done"] as const)[i],
+              )}
+            >
+              {stage} <b>{counts[i]}</b>
+            </Link>
+          ) : (
+            <>
+              {stage} <b>{counts[i]}</b>
+            </>
+          )}
         </span>
       ))}
       {!!total && (
@@ -822,6 +838,7 @@ function App({ initial }) {
       E(e.message);
     }
   }
+  const metric = page === "Dashboard" ? metricFor(params) : null;
   const q = params.get("q") || "",
     owner = params.get("owner") || "",
     pr = params.get("priority") || "",
@@ -892,7 +909,7 @@ function App({ initial }) {
     chooseTask(0);
     A("");
     window.scrollTo(0, 0);
-  }, [page, pid, panel]);
+  }, [page, pid, panel, metric]);
   async function refresh() {
     const seq = ++epoch.current;
     let x = await api("state", undefined, true, "", refreshScope);
@@ -1469,6 +1486,11 @@ function App({ initial }) {
       ? s.calendar
       : null;
   const asOf = overview?.at ?? now();
+  const dashboardOverdue =
+    dashboard && !metric && !loadingList && me.role === "manager"
+      ? (overview?.overdue ??
+        tasks.filter((t) => t.status !== "Done" && t.due < asOf).length)
+      : 0;
   const [firstDue, endDue] = overview?.day ?? [-2147483648, 2147483648];
   const listTotal = listing?.total ?? tasks.length;
   const listPage =
@@ -1510,10 +1532,6 @@ function App({ initial }) {
     s.scope === scope &&
     (laneCounts || (!partial && (scope === "index" || scope === "index:" + id)))
   );
-  const pending = admin
-    ? s.users.filter((u) => u.role === "pending").length +
-      s.members.filter((m) => m.pending).length
-    : 0;
   const todayLabel =
     (dashboard || startScreen) &&
     new Date().toLocaleDateString("en-GB", {
@@ -1952,150 +1970,154 @@ function App({ initial }) {
         </header>
         <article data-view={page} key={page + ":" + pid + ":" + (panel || "")}>
           <React.Suspense fallback={<p role="status">Opening view…</p>}>
-            {startScreen || dashboard ? (
+            {dashboard && metric ? (
+              <DashboardDetail
+                {...{
+                  metric,
+                  params,
+                  s,
+                  tasks,
+                  asOf,
+                  list,
+                  events,
+                  filter,
+                  loadingList,
+                  syncError,
+                  user,
+                }}
+              />
+            ) : startScreen || dashboard ? (
               <>
-                <div className="glance horizon">
-                  <div>
-                    <div className="viewKicker dashboardKicker">
-                      <Plane />
-                      Workspace briefing
-                    </div>
-                    <h1>
-                      {startScreen ? "Welcome to Karya" : "Welcome, " + me.name}
-                    </h1>
-                    <p>
-                      <CalendarDays />
-                      {todayLabel}
-                    </p>
-                    {startScreen ? (
-                      admin ? (
-                        <button
-                          className="primary"
-                          onClick={() => {
-                            navigate(panels.Approvals);
-                          }}
-                        >
-                          Manage access <ArrowRight />
-                        </button>
-                      ) : me.role === "manager" ? (
-                        <button
-                          className="primary"
-                          onClick={() => setProjectForm(true)}
-                        >
-                          <Plus /> Create project
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => refresh().catch((e) => E(e.message))}
-                        >
-                          Check membership
-                        </button>
-                      )
-                    ) : (
-                      <div className="briefActions">
-                        <button
-                          className="primary"
-                          onClick={() => nav("My tasks")}
-                        >
-                          <CircleCheck /> My tasks{" "}
-                          {!syncError && !loadingList && !activeFilters && (
-                            <b>
-                              {weekSummary
-                                ? (weekSummary.mine ??
-                                  weekSummary.assigned[me.id] ??
-                                  0)
-                                : s.tasks.filter(
-                                    (a) =>
-                                      !a.archived &&
-                                      !closedProjects.has(a.project) &&
-                                      a.owner === me.id &&
-                                      a.status !== "Done",
-                                  ).length}
-                            </b>
-                          )}
-                        </button>
-                        {overview && !syncError && overview.overdue > 0 && (
-                          <button
-                            onClick={() =>
-                              document.getElementById("overdue")?.focus()
-                            }
-                          >
-                            <Clock3 />
-                            {overview.overdue} overdue
-                          </button>
+                {admin ? (
+                  <AdminDashboard {...{ s, user, events }} />
+                ) : (
+                  <div className={"glance horizon " + me.role}>
+                    <div className="homeTitle">
+                      <div>
+                        {me.role === "manager" && (
+                          <div className="viewKicker dashboardKicker">
+                            <Plane />
+                            Workspace briefing
+                          </div>
                         )}
+                        <h1>
+                          {startScreen
+                            ? "Welcome to Karya"
+                            : me.role === "manager"
+                              ? "Team overview"
+                              : "My day"}
+                        </h1>
+                        <p>
+                          {me.name} · {todayLabel}
+                        </p>
                       </div>
-                    )}
+                      {startScreen ? (
+                        me.role === "manager" ? (
+                          <button
+                            className="primary"
+                            onClick={() => setProjectForm(true)}
+                          >
+                            <Plus /> Create project
+                          </button>
+                        ) : (
+                          <button
+                            className="primary"
+                            onClick={() => refresh().catch((e) => E(e.message))}
+                          >
+                            Check membership
+                          </button>
+                        )
+                      ) : (
+                        <div className="briefActions">
+                          <button
+                            className="primary"
+                            onClick={() => nav("My tasks")}
+                          >
+                            <CircleCheck /> My tasks{" "}
+                            {me.role === "manager" &&
+                              !syncError &&
+                              !loadingList &&
+                              !activeFilters && (
+                                <b>
+                                  {weekSummary
+                                    ? (weekSummary.mine ??
+                                      weekSummary.assigned[me.id] ??
+                                      0)
+                                    : s.tasks.filter(
+                                        (a) =>
+                                          !a.archived &&
+                                          !closedProjects.has(a.project) &&
+                                          a.owner === me.id &&
+                                          a.status !== "Done",
+                                      ).length}
+                                </b>
+                              )}
+                          </button>
+                          {!syncError && dashboardOverdue > 0 && (
+                            <button
+                              onClick={() =>
+                                document.getElementById("overdue")?.focus()
+                              }
+                            >
+                              <Clock3 />
+                              {dashboardOverdue} overdue
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <HomeStats
+                      dashboardOverdue={dashboardOverdue}
+                      params={params}
+                      s={s}
+                      tasks={tasks}
+                      overview={overview}
+                      asOf={asOf}
+                      busy={!!syncError || loadingList}
+                    />
                   </div>
-                  <div className="valley" aria-hidden="true" />
-                </div>
+                )}
                 {startScreen ? (
-                  <div className="startGrid">
-                    <div className="onboarding">
-                      <h2>
-                        {admin
-                          ? "Set up your workspace"
-                          : me.role === "manager"
+                  admin ? null : (
+                    <div className="startGrid">
+                      <div className="onboarding">
+                        <h2>
+                          {me.role === "manager"
                             ? "Your first project"
                             : "Waiting for a project"}
-                      </h2>
-                      {admin ? (
-                        <>
-                          <p>
-                            Employees can register from the sign-in page.
-                            Approve each account before adding it to a project.
-                          </p>
-                          {[
-                            [
-                              Users,
-                              "Approvals",
-                              "Review access",
-                              pending
-                                ? countLabel(pending, "pending request")
-                                : "No pending requests",
-                            ],
-                            [
-                              Folder,
-                              "Ownership",
-                              "Project ownership",
-                              countLabel(s.oversight.length, "project"),
-                            ],
-                            [
-                              Bell,
-                              "Reminders & AI",
-                              "Reminders and AI",
-                              s.settings.connected
-                                ? "AI provider connected"
-                                : "Set reminder intervals and connect a provider",
-                            ],
-                          ].map(([Icon, key, title, description]: any) => (
-                            <button
-                              key={key}
-                              onClick={() => {
-                                navigate(panels[key]);
-                              }}
-                            >
-                              <Icon />
-                              <span>
-                                <b>{title}</b>
-                                <small>{description}</small>
-                              </span>
-                              <ChevronRight />
-                            </button>
-                          ))}
-                        </>
-                      ) : (
+                        </h2>
                         <p>
                           {me.role === "manager"
                             ? "Create a project, request members and assign your first task."
                             : "Your projects appear here once an administrator approves your membership."}
                         </p>
-                      )}
+                      </div>
+                      <MonthPreview />
                     </div>
-                    <MonthPreview />
-                  </div>
+                  )
+                ) : me.role === "member" ? (
+                  !loadingList && (
+                    <PersonalDashboard
+                      {...{
+                        s,
+                        tasks,
+                        overview,
+                        params,
+                        asOf,
+                        busy,
+                        act,
+                        moved,
+                      }}
+                    />
+                  )
                 ) : (
                   <>
+                    {!loadingList && me.role === "manager" && (
+                      <TeamDashboard
+                        {...{ s, tasks, overview, params, asOf, busy, act }}
+                        members={s.users.filter((x) => activeUsers.has(x.id))}
+                      />
+                    )}
                     <section className="weekTitle">
                       <h2>Next seven days</h2>
                       <button onClick={() => nav("All dates")}>
@@ -2119,6 +2141,14 @@ function App({ initial }) {
                         filter({ due: "", day: value });
                       }}
                     />
+                    {day && (
+                      <Link
+                        className="deadlineDetail"
+                        to={dashboardLink(params, "open")}
+                      >
+                        View all tasks due {day} →
+                      </Link>
+                    )}
                   </>
                 )}
               </>
@@ -2277,7 +2307,8 @@ function App({ initial }) {
                 This project is archived. Its manager can restore it from Team.
               </p>
             )}
-            {!startScreen &&
+            {!metric &&
+              !startScreen &&
               (project || personal) &&
               ![
                 "Projects",
@@ -2299,14 +2330,16 @@ function App({ initial }) {
                       onChange={(e) => searchTasks(e.target.value)}
                     />
                   </label>
-                  <select
-                    aria-label="Assignee"
-                    value={owner}
-                    onChange={(e) => filter({ owner: e.target.value })}
-                  >
-                    <option value="">Assignee</option>
-                    {people(personal ? s.users : members)}
-                  </select>
+                  {(!dashboard || me.role !== "member") && (
+                    <select
+                      aria-label="Assignee"
+                      value={owner}
+                      onChange={(e) => filter({ owner: e.target.value })}
+                    >
+                      <option value="">Assignee</option>
+                      {people(personal ? s.users : members)}
+                    </select>
+                  )}
                   <select
                     aria-label="Priority"
                     value={pr}
@@ -2590,7 +2623,8 @@ function App({ initial }) {
                   )}
                 </>
               ))}
-            {loadingList &&
+            {!metric &&
+              loadingList &&
               !startScreen &&
               ["Calendar", "All dates", "Analytics", "Dashboard"].includes(
                 page,
@@ -2602,22 +2636,30 @@ function App({ initial }) {
             {!loadingList &&
               ["Calendar", "All dates"].includes(page) &&
               calendar()}
-            {!loadingList &&
+            {!metric &&
+              !loadingList &&
               !startScreen &&
-              ["Dashboard", "Analytics"].includes(page) && (
+              (page === "Analytics" || (dashboard && me.role !== "member")) && (
                 <>
-                  <StatusSummary tasks={tasks} overview={overview} />
-                  <Insights
+                  <StatusSummary
+                    tasks={tasks}
                     overview={overview}
-                    {...{
-                      s,
-                      tasks,
-                      members: dashboard
-                        ? s.users.filter((x) => activeUsers.has(x.id))
-                        : members,
-                      project: dashboard ? null : project,
-                    }}
+                    params={dashboard ? params : null}
                   />
+                  {(!dashboard || admin) && (
+                    <Insights
+                      params={dashboard ? params : null}
+                      overview={overview}
+                      {...{
+                        s,
+                        tasks,
+                        members: dashboard
+                          ? s.users.filter((x) => activeUsers.has(x.id))
+                          : members,
+                        project: dashboard ? null : project,
+                      }}
+                    />
+                  )}
                   {day && <h2>{day}</h2>}
                   <h2
                     className="deadlineHeading late"
@@ -3334,24 +3376,6 @@ export async function mount(
   });
   config = settings;
   signedIn = !!initial;
-  // On a plain signed-in home visit the state already contains the first
-  // board. Let BrowserRouter mount there directly. Preserve entry handling
-  // for sign-in, approval, redirects, legacy task links and empty accounts.
-  if (
-    initialScope === "home" &&
-    location.pathname === "/" &&
-    !location.search &&
-    initial &&
-    "board" in initial &&
-    initial.board &&
-    initial.projects[0]
-  ) {
-    history.replaceState(
-      { idx: history.state?.idx ?? 0 },
-      "",
-      pathFor("Board", initial.projects[0].id),
-    );
-  }
   createRoot(document.getElementById("root")!).render(
     <Boundary>
       <QueryClientProvider client={cache}>

@@ -1664,6 +1664,11 @@ def test_deadline_summaries_match_the_full_visible_project(bulk_db, monkeypatch)
     state = initial("overview", 7)
     overview = state["overview"]
     assert overview == dict(
+        project_progress={"1": [2 * count + 3, 1]},
+        deadlines={"1": [count, 1, 0, 0, 0, 0, 0], "2": [0, 0, 1, 0, 0, 0, 0]},
+        my_done=1, waiting_count=0, waiting=[],
+        my_todo=2 * count + 1,
+        my_overdue=count,
         total=2 * count + 3,
         done=1,
         todo=2 * count + 1,
@@ -1676,6 +1681,18 @@ def test_deadline_summaries_match_the_full_visible_project(bulk_db, monkeypatch)
         risks=[1, 2 * count + 2, 2 * count + 3, *range(2, 7)],
         risk_count=2 * count + 2,
     )
+    employee = client.get(
+        "/api/state",
+        headers={
+            **headers(2),
+            "X-Karya-View": "overview",
+            "X-Karya-Periods": ",".join(map(str, bounds[:8])),
+        },
+    ).raise_for_status().json()["overview"]
+    assert employee["waiting_count"] == 1
+    assert employee["waiting"] == [2 * count + 2]
+    assert employee["my_done"] == 0
+    assert employee["deadlines"] == overview["deadlines"]
     assert state["children"] == {str(count + 1): [1, 0]}
     assert sorted(ScheduleRow(*r).id for r in state["schedule"]) == (
         list(range(1, size + 1))
@@ -1685,6 +1702,11 @@ def test_deadline_summaries_match_the_full_visible_project(bulk_db, monkeypatch)
     assert initial("overview:2", 7)["overview"]["total"] == 0
     selected = initial(f"overview::{at},{bounds[1]}", 7)
     assert selected["overview"] == dict(
+        project_progress={"1": [count, 0]},
+        deadlines=overview["deadlines"],
+        my_done=0, waiting_count=0, waiting=[],
+        my_todo=count,
+        my_overdue=0,
         total=count,
         done=0,
         todo=count,

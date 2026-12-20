@@ -1,3 +1,4 @@
+import { atRisk, dashboardLink } from "./dashboard";
 import { values, priorities, stages, opts, people } from "./forms";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -150,24 +151,24 @@ export function Timeline({ tasks, project, date, T, paging }) {
 
 let shortWeekday: Intl.DateTimeFormat;
 
-export function Insights({ s, tasks, members, project, overview = null }) {
-  const unfinished = new Set<number>();
+export function Insights({
+  s,
+  tasks,
+  members,
+  project,
+  overview = null,
+  params = null,
+}) {
   const assigned = new Map<number, number>();
   if (!overview)
     for (const t of tasks) {
       if (t.status === "Done") continue;
-      unfinished.add(t.id);
       assigned.set(t.owner, (assigned.get(t.owner) || 0) + 1);
     }
   const today = new Date();
-  const cutoff = today.getTime() / 1000 + 86400;
   const risks = overview
     ? tasks.filter((t) => overview.risks.includes(t.id))
-    : tasks.filter(
-        (t) =>
-          t.status !== "Done" &&
-          (t.due < cutoff || unfinished.has(t.details.blocked)),
-      );
+    : atRisk(tasks, Math.floor(today.getTime() / 1000));
   const counts = members.map((m) => ({
     ...m,
     count: (overview ? overview.assigned[m.id] : assigned.get(m.id)) ?? 0,
@@ -184,6 +185,7 @@ export function Insights({ s, tasks, members, project, overview = null }) {
     const d = new Date(today);
     d.setDate(d.getDate() + i - 6);
     return {
+      date: d.toDateString(),
       day: shortWeekday.format(d),
       n: completions.get(d.toDateString()) || 0,
     };
@@ -197,7 +199,19 @@ export function Insights({ s, tasks, members, project, overview = null }) {
           .sort((a, b) => b.count - a.count)
           .map((m) => (
             <div className="row" key={m.id}>
-              <strong>{m.name}</strong>
+              <strong>
+                {params ? (
+                  <Link
+                    className="statTarget"
+                    aria-label={m.name + " · " + m.count + " open tasks"}
+                    to={dashboardLink(params, "open", { person: String(m.id) })}
+                  >
+                    {m.name}
+                  </Link>
+                ) : (
+                  m.name
+                )}
+              </strong>
               <progress
                 aria-label={
                   m.name +
@@ -227,7 +241,21 @@ export function Insights({ s, tasks, members, project, overview = null }) {
                   height: Math.max(2, (60 * x.n) / peak),
                 }}
               />
-              <small>{x.day}</small>
+              <small>
+                {params ? (
+                  <Link
+                    className="statTarget"
+                    to={dashboardLink(params, "completions", {
+                      completed: x.date,
+                    })}
+                    aria-label={x.date + " · " + x.n + " completions"}
+                  >
+                    {x.day}
+                  </Link>
+                ) : (
+                  x.day
+                )}
+              </small>
             </div>
           ))}
         </div>
@@ -239,7 +267,13 @@ export function Insights({ s, tasks, members, project, overview = null }) {
       <div className="featurePanel">
         <h2>
           <TriangleAlert />
-          Needs attention · {overview?.risk_count ?? risks.length}
+          {params ? (
+            <Link to={dashboardLink(params, "risk")}>
+              Needs attention · {overview?.risk_count ?? risks.length} ↗
+            </Link>
+          ) : (
+            <>Needs attention · {overview?.risk_count ?? risks.length}</>
+          )}
         </h2>
         {!risks.length && (
           <p>No open deadlines within a day or unresolved blockers.</p>

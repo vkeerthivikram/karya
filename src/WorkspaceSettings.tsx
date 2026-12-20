@@ -2,7 +2,7 @@ import { values, opts } from "./forms";
 import Account from "./Account";
 import { useState as use, useEffect, useMemo } from "react";
 import type { Schema } from "./client";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { panels } from "./routes";
 function Operations({ api, revision }) {
   const [metrics, set] = use<any>(),
@@ -127,6 +127,38 @@ export default function WorkspaceSettings({
   api,
   config,
 }) {
+  const [query] = useSearchParams();
+  const role = query.get("role");
+  const managerId = Number(query.get("manager"));
+  const projects =
+    panel === "Ownership"
+      ? s.oversight.filter((p) => !managerId || p.manager === managerId)
+      : [];
+  const directory =
+    role === "admin"
+      ? "Admins"
+      : role === "manager"
+        ? "Managers"
+        : role === "member"
+          ? "Employees"
+          : role === "suspended"
+            ? "Suspended accounts"
+            : "People";
+  const kind = query.get("kind");
+  const registrations =
+    panel === "Approvals" && kind !== "membership"
+      ? s.users.filter((u) => u.role === "pending")
+      : [];
+  const changes =
+    panel === "Approvals" && kind !== "account"
+      ? s.members.filter((m) => m.pending)
+      : [];
+  const people =
+    panel === "Users"
+      ? s.users.filter((u) =>
+          directory === "People" ? u.role !== "pending" : u.role === role,
+        )
+      : [];
   const c = s.settings;
   const managersByProject = useMemo(() => {
     if (!admin || panel !== "Ownership") return;
@@ -211,8 +243,9 @@ export default function WorkspaceSettings({
           {panel === "Ownership" && (
             <div className="settingPanel">
               <h2>Project succession</h2>
-              {!s.oversight.length && <p>No projects have been created.</p>}
-              {s.oversight.map((x) => (
+              {!!managerId && <Link to={panels.Ownership}>All projects →</Link>}
+              {!projects.length && <p>No matching projects.</p>}
+              {projects.map((x) => (
                 <div className="row" key={x.id}>
                   <strong>
                     Project #{x.id} · {user(x.manager)}
@@ -246,44 +279,49 @@ export default function WorkspaceSettings({
           {panel === "Approvals" && (
             <div className="settingPanel">
               <h2>
-                Access requests ·{" "}
-                {s.members.filter((m) => m.pending).length +
-                  s.users.filter((u) => u.role === "pending").length}
+                {kind === "account"
+                  ? "Account requests"
+                  : kind === "membership"
+                    ? "Membership requests"
+                    : "Access requests"}{" "}
+                · {registrations.length + changes.length}
               </h2>
-              {!s.members.some((m) => m.pending) &&
-                !s.users.some((u) => u.role === "pending") && (
-                  <p>There are no pending requests.</p>
-                )}
-              {s.members
-                .filter((m) => m.pending)
-                .map((m) => (
-                  <div className="row" key={m.project + "-" + m.user}>
-                    {m.pending} {user(m.user)} · Project #{m.project}
-                    {["accept", "reject"].map((action) => (
-                      <button
-                        key={action}
-                        onClick={() =>
-                          act("approve", {
-                            project: m.project,
-                            user: m.user,
-                            action,
-                          })
-                        }
-                      >
-                        {action}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              {s.users.filter((u) => u.role === "pending").map(personRow)}
+              {kind && <Link to={panels.Approvals}>View all requests →</Link>}
+              {!registrations.length && !changes.length && (
+                <p>There are no pending requests.</p>
+              )}
+              {changes.map((m) => (
+                <div className="row" key={m.project + "-" + m.user}>
+                  {m.pending} {user(m.user)} · Project #{m.project}
+                  {["accept", "reject"].map((action) => (
+                    <button
+                      key={action}
+                      onClick={() =>
+                        act("approve", {
+                          project: m.project,
+                          user: m.user,
+                          action,
+                        })
+                      }
+                    >
+                      {action}
+                    </button>
+                  ))}
+                </div>
+              ))}
+              {registrations.map(personRow)}
             </div>
           )}
           {panel === "Users" && (
             <div className="settingPanel">
               <h2>
-                People · {s.users.filter((u) => u.role !== "pending").length}
+                {directory} · {people.length}
               </h2>
-              {s.users.filter((u) => u.role !== "pending").map(personRow)}
+              {directory !== "People" && (
+                <Link to={panels.Users}>View all people →</Link>
+              )}
+              {!people.length && <p>No {directory.toLowerCase()} to show.</p>}
+              {people.map(personRow)}
             </div>
           )}
           {panel === "Email" && (

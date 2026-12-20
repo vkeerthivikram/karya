@@ -38,29 +38,6 @@
 .app article > section:first-child h1 {
   font-size: 27px;
 }
-.app .horizon {
-  position: relative;
-  margin: 0;
-  border: none;
-}
-.app .horizon .valley {
-  z-index: -1;
-  border-radius: 0;
-}
-.horizon h1 {
-  font:
-    520 38px/1.1 "Fraunces Variable",
-    Georgia,
-    serif;
-  text-wrap: balance;
-}
-.horizon .primary b {
-  padding: 0 5px;
-  border-radius: 4px;
-}
-.horizon button svg:last-child {
-  margin-left: 6px;
-}
 .onboarding p {
   color: var(--quiet);
   max-width: 65ch;
@@ -587,9 +564,6 @@ body:has(.shade) {
 @media (max-width: 660px) {
   .app article {
     padding: 15px 13px 40px;
-  }
-  .app .horizon {
-    flex-direction: column-reverse;
   }
   .app .week {
     gap: 3px;

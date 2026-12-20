@@ -1,0 +1,811 @@
+.glance.horizon {
+  container-type: inline-size;
+  overflow: visible;
+}
+.homeTitle {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.homeTitle p {
+  margin-top: 7px;
+  color: var(--quiet);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.homeTitle > div {
+  min-width: 0;
+}
+.app .manager .homeTitle h1 {
+  font:
+    770 clamp(32px, 4cqw, 46px)/1.15 "DM Sans Variable",
+    sans-serif;
+  letter-spacing: -0.055em;
+}
+.app .manager .dashboardKicker {
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.app .manager .homeTitle h1:after {
+  content: "";
+  display: block;
+  height: 3px;
+  width: 65%;
+  background: var(--accent);
+  margin-top: 7px;
+}
+.app .member .homeTitle h1 {
+  font:
+    640 clamp(48px, 10cqw, 74px)/1.1 "Fraunces Variable",
+    Georgia,
+    serif;
+  letter-spacing: -0.055em;
+}
+.app .member .homeTitle button {
+  background: var(--wash);
+  color: var(--warm);
+  border-color: var(--sand);
+  border-radius: 24px;
+}
+.homeTitle button {
+  font-size: 14px;
+  min-height: 40px;
+}
+.homeStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 24px 0 0;
+  position: relative;
+  padding: 15px 0;
+  border-block: 1px solid var(--line);
+}
+.homeStats > div {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  padding: 0 1.8cqw;
+  column-gap: 1cqw;
+}
+.homeStats > div + div {
+  border-left: 1px solid var(--line);
+}
+.homeStats dt {
+  display: contents;
+  font-size: clamp(12px, 1.4cqw, 15px);
+  color: var(--quiet);
+}
+.homeStats dt span {
+  grid-area: 2/2;
+}
+.app .homeStats svg {
+  grid-area: 1/1/3/2;
+  width: clamp(34px, 4.5cqw, 51px);
+  height: auto;
+  padding: 10px;
+  background: var(--sel);
+  color: var(--accent);
+  border-radius: 12px;
+}
+.app .homeStats div:nth-child(2) svg {
+  background: var(--sand);
+  color: var(--warm);
+}
+.app .manager .homeStats div:last-child svg {
+  background: var(--mist);
+  color: #258769;
+}
+.homeStats dd {
+  grid-area: 1/2;
+  margin: 0;
+  font-size: clamp(22px, 2.8cqw, 32px);
+  font-weight: 750;
+  line-height: 1.15;
+}
+.homeStats .homeRing {
+  grid-area: 1/3/3/4;
+  font-size: 12px;
+  padding: 6px;
+  border-radius: 50%;
+}
+.homeRing span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--bg);
+  border-radius: 50%;
+}
+@container (width < 900px) {
+  .homeRing {
+    display: none;
+  }
+}
+@container (width < 720px) {
+  .homeStats {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 16px;
+    padding-block: 14px;
+  }
+  .homeStats > div {
+    padding-inline: 3cqw;
+    column-gap: 2cqw;
+  }
+  .homeStats > div:nth-child(3) {
+    border: none;
+  }
+}
+@container (width < 455px) {
+  .app .homeStats svg {
+    width: 28px;
+    padding: 5px;
+    border-radius: 8px;
+  }
+  .app .homeTitle button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .homeTitle {
+    gap: 10px;
+  }
+  .homeStats {
+    margin-top: 14px;
+  }
+}
+.member .homeStats {
+  display: flex;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  border: 0;
+  margin-top: 10px;
+}
+.member .homeStats > div {
+  display: flex;
+  align-items: baseline;
+  border: 0;
+  gap: 6px;
+  padding: 0;
+}
+.app .member .homeStats svg,
+.member .homeStats i {
+  display: none;
+}
+.member .homeStats dt {
+  font-size: 14px;
+  color: var(--warm);
+  font-weight: 550;
+}
+.member .homeStats dd {
+  font-size: 16px;
+}
+.member .homeStats a:after {
+  inset: -4px;
+}
+.teamLayout .rolePanel:first-child {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.teamLayout .rolePanel:first-child:before {
+  position: absolute;
+  content: "";
+  inset: 0;
+  z-index: -1;
+  background: url(/summit.webp) center right / auto 100% no-repeat;
+  opacity: 0.23;
+  mask-image: linear-gradient(90deg, transparent 10%, black);
+}
+.teamLayout .rolePanel h2 {
+  font:
+    700 18px "DM Sans Variable",
+    sans-serif;
+}
+.personalQueue.rolePanel {
+  border: none;
+  padding-inline: 0;
+}
+.flightLog:before {
+  content: "";
+  display: block;
+  background: url(/flight.webp) right center / auto 100%;
+  height: clamp(145px, 18vw, 224px);
+  margin: -20px -22px 20px;
+}
+@media (min-width: 1041px), (min-width: 741px) and (max-width: 900px) {
+  .app article:has(.personalLayout) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(288px, 1fr);
+    gap: 0 32px;
+    align-items: start;
+  }
+  .app article:has(.personalLayout) > * {
+    grid-column: 1/-1;
+  }
+  .app article:has(.personalLayout) > .member {
+    grid-column: 1;
+  }
+  .app article .personalLayout {
+    display: contents;
+  }
+  .app .personalLayout .personalQueue {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .app .personalLayout .flightLog {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+}
+@media (max-width: 740px), (min-width: 901px) and (max-width: 1040px) {
+  .flightLog:before {
+    margin: -17px -15px 17px;
+  }
+  .member .homeTitle {
+    padding: 18px;
+    background:
+      linear-gradient(90deg, #ffe2c4 2%, transparent 65%),
+      url(/flight.webp) right center / auto 100% no-repeat;
+    border-radius: 16px;
+    color: #361c0e;
+  }
+  .app .member .homeTitle h1,
+  .member .homeTitle p {
+    color: inherit;
+  }
+  .member .homeTitle p {
+    font-size: 12px;
+    max-width: 65%;
+  }
+  .member .homeTitle {
+    display: block;
+  }
+  .member .briefActions {
+    margin-top: 12px;
+  }
+  .flightLog:before {
+    display: none;
+  }
+}
+.homeStats > div,
+.insightGrid .row:has(.statTarget),
+.sparkBars > div:has(.statTarget) {
+  position: relative;
+}
+.homeStats a::after,
+.statTarget::after {
+  content: "";
+  position: absolute;
+  inset: -8px 3px;
+  border-radius: 10px;
+  z-index: 1;
+}
+.statTarget::after {
+  inset: 0 -2px;
+}
+.homeStats a,
+.summaryLine a,
+.app .insightGrid a.statTarget {
+  text-decoration: none;
+  color: inherit;
+}
+.homeStats i {
+  font-style: normal;
+  color: var(--accent);
+}
+.homeStats > div:has(a:hover),
+.homeStats a:hover,
+.summaryLine a:hover,
+.app .insightGrid a.statTarget:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.homeStats a:focus-visible::after,
+.statTarget:focus-visible::after {
+  outline: 2px solid var(--accent);
+}
+.homeStats a:hover::after,
+.statTarget:hover::after {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.app .insightGrid .sparkBars a.statTarget {
+  padding: 0;
+}
+.app .sparkBars > div:has(.statTarget) {
+  min-width: 12%;
+  align-content: end;
+  align-self: stretch;
+}
+.dashboardDetail {
+  display: block;
+}
+.returnDashboard {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--accent);
+  margin-bottom: 16px;
+  font-weight: 650;
+}
+.dashboardDetail > p {
+  color: var(--quiet);
+  margin: 8px 0 18px;
+}
+.prioritySummary {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 18px 0 24px;
+}
+.prioritySummary button {
+  font-size: 14px;
+  gap: 12px;
+}
+.prioritySummary b {
+  font-variant-numeric: tabular-nums;
+}
+.app .prioritySummary [aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.deadlineDetail {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.roleLayout {
+  --motion-out: cubic-bezier(0.23, 1, 0.32, 1);
+  display: grid;
+  gap: 16px;
+  margin: 22px 0;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.personalLayout {
+  grid-template-columns: minmax(0, 1.8fr) minmax(288px, 1fr);
+}
+.rolePanel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px 22px;
+  container-type: inline-size;
+}
+.app .rolePanel h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font:
+    610 22px/1.2 "Fraunces Variable",
+    Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  margin: 0 0 5px;
+}
+.app .rolePanel h2 svg,
+.app .winRow svg {
+  width: 19px;
+  height: 19px;
+  color: var(--accent);
+  flex: none;
+}
+.rolePanel p,
+.rolePanel small,
+.rolePanel time,
+.clearQueue {
+  font-size: 13px;
+  color: var(--quiet);
+  line-height: 1.5;
+}
+.rolePanel p {
+  margin: 0 0 14px;
+}
+.rolePanel a {
+  text-decoration: none;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.rolePanel a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.rolePanel a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.roster {
+  max-height: 235px;
+  overflow: auto;
+  padding: 3px;
+}
+.projectLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, 1.1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.projectLine b {
+  font-size: 13px;
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.segmentTrack {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+}
+.segmentTrack {
+  background: var(--track);
+  border-radius: 4px;
+  overflow: hidden;
+  mask-image: repeating-linear-gradient(
+    to right,
+    black 0 calc(10% - 2px),
+    transparent calc(10% - 2px) 10%
+  );
+}
+.segmentTrack i {
+  background: linear-gradient(90deg, #b02b55, #ef7793);
+  width: 100%;
+  transform-origin: left;
+}
+.heatLine,
+.loadLine {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(64px, 1fr) repeat(7, minmax(0, 32px)) 48px;
+  gap: 4px;
+  text-align: center;
+  font-size: 13px;
+  margin: 5px 0;
+}
+.loadLine {
+  grid-template-columns: 1fr auto;
+  min-height: 32px;
+}
+.heatLine > a:first-child,
+.loadLine > a:first-child {
+  text-align: left;
+}
+.heatCell {
+  padding: 7px 0;
+  border-radius: 6px;
+  background: var(--soft);
+  font-weight: 650;
+}
+.heatCell[data-level="1"] {
+  background: var(--sel);
+}
+.heatCell[data-level="2"] {
+  background: #ef9db2;
+  color: #45182a;
+}
+.heatCell[data-level="3"] {
+  background: #af2452;
+  color: white;
+}
+.heatLine .heatCell:hover {
+  outline: 2px solid var(--accent);
+  color: inherit;
+}
+@container (width < 320px) {
+  .heatLine {
+    grid-template-columns: minmax(0, 1fr) repeat(7, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .heatLine {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .heatLine > a:last-child,
+  .heatLine > small:last-child {
+    grid-column: 6/8;
+    grid-row: 1;
+  }
+  .heatLine > a:first-child,
+  .heatLine > span {
+    grid-column: 1/6;
+  }
+}
+.focusLine,
+.winRow,
+.clearQueue,
+.flightDay {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.focusLine {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+.focusLine > div {
+  min-width: 0;
+  flex: 1;
+}
+.focusLine a {
+  font-weight: 650;
+}
+.focusLine small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.focusLine .late {
+  color: var(--accent);
+  font-weight: 600;
+}
+.focusLine select {
+  max-width: 42%;
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.clearQueue {
+  padding: 20px 0;
+  color: var(--quiet);
+}
+.clearQueue svg,
+.app .winRow svg {
+  color: #429374;
+}
+.deliveryPlot .sparkBars {
+  min-height: 142px;
+  gap: 4px;
+}
+.deliveryPlot .sparkBars a {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 6px;
+  flex: 1;
+  align-self: stretch;
+  font-size: 13px;
+  border-radius: 7px;
+}
+.deliveryPlot .sparkBars a:hover {
+  background: var(--soft);
+}
+.app .deliveryPlot .sparkBars span {
+  width: 70%;
+  max-width: 36px;
+  background: linear-gradient(#e78495, #b22c58);
+  border-radius: 6px 6px 1px 1px;
+  transform-origin: bottom;
+}
+.app .personalQueue h2:first-child a {
+  margin-left: auto;
+  font:
+    650 14px "DM Sans Variable",
+    sans-serif;
+  color: var(--accent);
+  letter-spacing: 0;
+}
+.app .personalQueue h2:not(:first-child),
+.app .flightLog h2:not(:first-of-type) {
+  margin-top: 25px;
+}
+.app .personalQueue h2:not(:first-child) a {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.personalQueue .focusLine {
+  padding: 18px 0;
+}
+.personalQueue .focusLine select {
+  background: var(--wash);
+  border-color: var(--field-border);
+  color: var(--warm);
+}
+.flightLog {
+  background: linear-gradient(165deg, var(--bg), var(--wash));
+  overflow: hidden;
+}
+.progressFlight {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  background: linear-gradient(130deg, #fff0d9, #ffccac);
+  margin: -20px -22px 21px;
+  padding: 21px 12px;
+  color: #74361d;
+}
+.flightRing {
+  display: grid;
+  place-items: center;
+  width: 125px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 13px;
+  color: #472516;
+  flex: none;
+}
+.flightRing strong {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  background: #fff3e1;
+  font:
+    650 22px "Fraunces Variable",
+    serif;
+}
+.flightRing small {
+  font:
+    600 13px "DM Sans Variable",
+    sans-serif;
+  color: #873910;
+}
+.app .flightPath {
+  width: 40%;
+  max-width: 135px;
+  height: auto;
+  color: #b84429;
+}
+.app .progressFlight .plane {
+  width: 44px;
+  height: 38px;
+  color: #be371b;
+  transform: translate(-45%, -90%) rotate(-8deg);
+}
+.winRow,
+.flightDay {
+  padding: 8px 0;
+}
+.flightDay {
+  padding-left: 18px;
+  position: relative;
+  justify-content: space-between;
+}
+.flightDay:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d65b20;
+  box-shadow: 0 0 0 3px var(--sand);
+}
+.flightDay b {
+  color: var(--accent);
+}
+@container (width < 435px) {
+  .personalQueue .focusLine {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .personalQueue .focusLine > div {
+    grid-column: 1/-1;
+  }
+  .personalQueue .focusLine select {
+    max-width: 125px;
+  }
+  .projectLine {
+    gap: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1040px) and (min-width: 901px), (max-width: 740px) {
+  .roleLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .rolePanel {
+    padding: 17px 15px;
+  }
+  .progressFlight {
+    margin: -17px -15px 17px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .segmentTrack i,
+  .deliveryPlot .sparkBars span,
+  .heatCell,
+  .flightRing {
+    animation: riseChart 260ms var(--motion-out) backwards;
+  }
+  .heatCell:nth-child(n + 4) {
+    animation-delay: 50ms;
+  }
+  .heatCell:nth-child(n + 7) {
+    animation-delay: 100ms;
+  }
+  .heatCell:nth-child(n + 9) {
+    animation-delay: 150ms;
+  }
+  .deliveryPlot .sparkBars a:nth-child(even) span {
+    animation-delay: 60ms;
+  }
+  .app .progressFlight .plane {
+    animation: takeOff 280ms var(--motion-out) backwards;
+  }
+  .app .progressFlight.landed .plane {
+    animation: loopFlight 280ms var(--motion-out);
+  }
+  .progressFlight.landed::after {
+    content: "✧　✦　✧";
+    position: absolute;
+    right: 10%;
+    top: 26%;
+    color: #a62f1b;
+    font-size: 19px;
+    pointer-events: none;
+    animation: flightStars 280ms var(--motion-out) 100ms both;
+  }
+  .landed .flightRing {
+    animation: celebrateFlight 280ms var(--motion-out);
+  }
+  .homeStats svg,
+  .deliveryPlot .sparkBars span,
+  .heatCell {
+    transition: transform 150ms ease;
+  }
+  @media (hover: hover) {
+    .homeStats > div:has(a:hover) svg {
+      transform: translateY(-3px) rotate(-7deg);
+    }
+    .deliveryPlot .sparkBars a:hover span {
+      transform: scaleY(1.06);
+    }
+    .heatCell:hover {
+      transform: translateY(-2px);
+    }
+  }
+}
+@keyframes riseChart {
+  from {
+    opacity: 0;
+    transform: translateY(7%) scale(0.92);
+  }
+}
+@keyframes takeOff {
+  from {
+    opacity: 0;
+    transform: translate(-120%, 10%) rotate(12deg);
+  }
+}
+@keyframes loopFlight {
+  0% {
+    transform: translate(-45%, -90%) rotate(-8deg);
+  }
+  50% {
+    transform: translate(-15%, -140%) rotate(10deg);
+  }
+  100% {
+    transform: translate(-45%, -90%) rotate(-8deg);
+  }
+}
+@keyframes celebrateFlight {
+  50% {
+    transform: scale(1.06) rotate(5deg);
+  }
+}
+
+@keyframes flightStars {
+  from {
+    opacity: 0;
+    transform: translateY(60%) scale(0.92);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-70%) scale(1.12);
+  }
+}

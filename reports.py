@@ -99,7 +99,7 @@ def _cards(wanted, projects=_PROJECTS):
 
 def _overview(postgres, selected=False):
     pending = (
-        select(Task.id, Task.rank, Task.owner, Task.due, Task.status)
+        select(Task.id, Task.project, Task.rank, Task.owner, Task.due, Task.status)
         .where(*_VISIBLE, Task.status != "Done")
         .cte()
     )
@@ -108,12 +108,12 @@ def _overview(postgres, selected=False):
     all_open = pending.c
     day = _bucket(all_open.due, 7, postgres).label("day")
     week = (
-        select(day, func.count().label("n"))
+        select(day, all_open.owner, func.count().label("n"))
         .where(
             all_open.due >= bindparam("low", type_=BigInteger),
             all_open.due < bindparam("high", type_=BigInteger),
         )
-        .group_by(day)
+        .group_by(day, all_open.owner)
     )
     if selected:
         pending = (
@@ -136,7 +136,14 @@ def _overview(postgres, selected=False):
     )
     risks = select(p.id, p.rank).where((p.due < _AT + 86400) | p.id.in_(blockers)).cte()
     risk_ids = select(risks.c.id).order_by(risks.c.rank, risks.c.id).limit(8).cte()
+    mine = p.owner == bindparam("uid")
+    waiting = mine & p.id.in_(blockers)
+    # Include personal deadlines even when an earlier team deadline fills
+    # the shared window. The drill-down reads the rest on demand.
     totals = select(
+        func.count().filter(waiting).label("waiting_count"),
+        func.count().filter(mine & (p.status == "To do")).label("my_todo"),
+        func.count().filter(mine & overdue).label("my_overdue"),
         func.count().filter(p.status == "To do").label("todo"),
         func.count().filter(overdue).label("overdue"),
         # Counts change even if nobody edits a task. Cover the next risk
@@ -153,12 +160,12 @@ def _overview(postgres, selected=False):
         select(func.count()).select_from(risks).scalar_subquery().label("risk_count"),
     )
 
-    def first(condition):
+    def first(condition, size=SIZE):
         page = (
             select(p.id)
             .where(condition)
             .order_by(p.due, p.rank, p.id)
-            .limit(SIZE)
+            .limit(size)
             .subquery()
         )
         return select(page.c.id)
@@ -167,7 +174,24 @@ def _overview(postgres, selected=False):
     linked = select(Task.id).where(
         *_VISIBLE, Task.id.in_(bindparam("linked", expanding=True))
     )
-    wanted = union(first(overdue), first(~overdue), select(risk_ids), linked).cte()
+    waiting_ids = first(waiting, 4).cte()
+    wanted = union(
+        first(overdue), first(~overdue), select(risk_ids), linked,
+        first(mine, 6), first(mine & ~overdue, 4), select(waiting_ids),
+    ).cte()
+    if selected:
+        projects = select(
+            p.project, func.count().label("total"), literal(0).label("done"),
+            literal(0).label("my_done"),
+        ).group_by(p.project)
+    else:
+        projects = select(
+            Task.project, func.count().label("total"),
+            func.count().filter(Task.status == "Done").label("done"),
+            func.count().filter(
+                (Task.status == "Done") & (Task.owner == bindparam("uid"))
+            ).label("my_done"),
+        ).where(*_VISIBLE).group_by(Task.project)
     progress = (
         select(
             func.count(p.id).label("total"),
@@ -184,6 +208,8 @@ def _overview(postgres, selected=False):
         progress=progress,
         counts=totals,
         owners=owners,
+        projects=projects,
+        waiting=select(waiting_ids),
         week=week,
         risks=select(risk_ids),
         cards=_cards(wanted),
@@ -224,7 +250,7 @@ _CALENDAR = {pg: _calendar(pg) for pg in (False, True)}
 def _days(rows, size):
     counts = [0] * size
     for row in rows:
-        counts[row["day"]] = row["n"]
+        counts[row["day"]] += row["n"]
     return counts
 
 
@@ -232,10 +258,10 @@ def initial(s, projects, dates, periods, events, *, day=None, uid=None):
     bounds = boundaries(periods, 42 if dates else 7)
     at = now()
     params = dict(
-        projects=projects, at=at, linked={e["task"] for e in events if e["task"]}
+        projects=projects, uid=uid, at=at, linked={e["task"] for e in events if e["task"]}
     )
     if day:
-        params.update(day_low=day[0], day_high=day[1], uid=uid)
+        params.update(day_low=day[0], day_high=day[1])
     data = _read(s, _CALENDAR if dates else _DAY if day else _OVERVIEW, params, bounds)
     result = {
         "tasks": [],
@@ -256,7 +282,14 @@ def initial(s, projects, dates, periods, events, *, day=None, uid=None):
     else:
         if day:
             progress["day"] = day
+        deadlines = {}
+        for row in data["week"]:
+            deadlines.setdefault(row["owner"], [0] * 7)[row["day"]] = row["n"]
         result["overview"] = dict(
+            deadlines=deadlines,
+            project_progress={r["project"]: (r["total"], r["done"]) for r in data["projects"]},
+            my_done=sum(r["my_done"] for r in data["projects"]),
+            waiting=[r["id"] for r in data["waiting"]],
             **progress,
             **data["counts"][0],
             at=at,

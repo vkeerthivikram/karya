@@ -156,7 +156,7 @@ def register(browser, user):
             ).status_code
             == 409
         )
-        page.get_by_role("button", name="Reminders and AI").click()
+        page.get_by_role("link", name="Monthly AI usage").click()
         page.wait_for_url(url + "/admin/ai")
         page.get_by_role("link", name="Email", exact=True).click()
         page.wait_for_url(url + "/admin/email")
@@ -211,12 +211,6 @@ def register(browser, user):
             "Sliding renewal, separate MFA freshness, cancellation and session rotation passed"
         )
         page.get_by_role("link", name="Dashboard").click()
-        preview = page.locator(".monthPreview")
-        current_month = preview.locator("h2").inner_text()
-        preview.get_by_label("Show next month").click()
-        assert preview.locator("h2").inner_text() != current_month
-        preview.get_by_text("Today", exact=True).click()
-        assert preview.locator("h2").inner_text() == current_month
         page.get_by_role("button", name="Manage access").click()
         for panel in [
             "Approvals",
@@ -230,7 +224,7 @@ def register(browser, user):
             assert page.locator(".settingPanel:visible").count() == 1
             assert page.locator(".settingPanel").count() == 1
         page.get_by_role("link", name="Dashboard").click()
-        page.locator(".glance").wait_for()
+        page.get_by_role("heading", name="Workspace control").wait_for()
         assert page.evaluate("document.body.scrollWidth<=innerWidth")
         page.keyboard.press("Control+k")
         search = page.get_by_role("combobox", name="Search workspace")
@@ -346,6 +340,12 @@ try:
             row.locator("select").select_option(role)
             row.wait_for(state="hidden")
         lead_page.get_by_text("Check access").click()
+        preview = lead_page.locator(".monthPreview")
+        current_month = preview.locator("h2").inner_text()
+        preview.get_by_label("Show next month").click()
+        assert preview.locator("h2").inner_text() != current_month
+        preview.get_by_text("Today", exact=True).click()
+        assert preview.locator("h2").inner_text() == current_month
         lead_page.get_by_role("button", name="Create project", exact=True).click()
         lead_page.get_by_label("Project name").fill("Research")
         lead_page.get_by_role("dialog").get_by_text(
@@ -378,6 +378,9 @@ try:
         )
         worker.set_viewport_size(dict(width=390, height=844))
         worker.get_by_text("Check access").click()
+        worker.wait_for_url(url + "/dashboard")
+        worker.get_by_role("heading", name="My day", exact=True).wait_for()
+        worker.goto(url + f"/projects/{pid}/board")
         worker.locator(".card").wait_for()
         worker.get_by_role("button", name="Theme", exact=True).click()
         worker.reload()
@@ -487,12 +490,16 @@ try:
         worker.wait_for_selector("[data-moved]", state="detached")
         assert worker.evaluate("motionLog") == []
         worker.get_by_role("link", name="Dashboard", exact=True).click()
-        worker.locator(".distribution").wait_for()
-        assert worker.locator(".distribution rect").nth(1).get_attribute("width") == "1"
-        worker.locator(".week button").first.click()
-        assert worker.locator(".taskRow").count() == 0
-        worker.get_by_role("button", name="Clear filters").click()
-        worker.locator(".taskRow").wait_for()
+        worker.get_by_role("link", name="Underway · 1").click()
+        worker.locator(f'.dashboardDetail .taskRow[data-task-id="{t}"]').wait_for()
+        lead_page.goto(url + "/dashboard")
+        lead_page.locator(".distribution").wait_for()
+        assert lead_page.locator(".distribution rect").nth(1).get_attribute("width") == "1"
+        lead_page.locator(".week button").first.click()
+        lead_page.locator(".deadlineDetail").wait_for()
+        assert lead_page.locator(".taskRow").count() == 0
+        lead_page.get_by_role("button", name="Clear filters").click()
+        lead_page.locator(".taskRow").wait_for()
         print(
             "Confirmed board move, drawer motion, day filtering and reduced motion passed"
         )
@@ -660,6 +667,9 @@ try:
         seed = recovered.locator("code").inner_text()
         recovered.locator("[name=code]").fill(pyotp.TOTP(seed).now())
         recovered.get_by_text("Verify", exact=True).click()
+        recovered.wait_for_url(url + "/dashboard")
+        recovered.get_by_role("heading", name="Team overview", exact=True).wait_for()
+        recovered.goto(url + f"/projects/{pid}/board")
         recovered.locator(".card").first.wait_for()
         req(lead, expected=401)
         lead = next(
@@ -692,6 +702,9 @@ try:
             time.sleep(0.25)
         reset.locator("[name=code]").fill(pyotp.TOTP(seed).now())
         reset.get_by_text("Verify", exact=True).click()
+        reset.wait_for_url(url + "/dashboard")
+        reset.get_by_role("heading", name="Team overview", exact=True).wait_for()
+        reset.goto(url + f"/projects/{pid}/board")
         reset.locator(".card").first.wait_for()
         req(lead, expected=401)
         lead = next(

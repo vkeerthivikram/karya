@@ -158,6 +158,13 @@ class Calendar(Window):
 
 
 class Overview(Window):
+    project_progress: dict[int, tuple[int, int]]
+    deadlines: dict[int, list[int]]
+    my_done: int
+    waiting_count: int
+    waiting: list[int]
+    my_todo: int
+    my_overdue: int
     todo: int
     at: int
     next_change: int | None

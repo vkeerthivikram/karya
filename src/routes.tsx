@@ -179,8 +179,7 @@ export function useWorkspaceRoute(state: any, api) {
       else navigate(pathFor("Board", task.project), { replace: true });
     }
   }
-  const home = pid ? pathFor("Board", pid) : "/dashboard";
-  const destination = legacy && validId(legacy) ? "/tasks/" + legacy : home;
+  const destination = legacy && validId(legacy) ? "/tasks/" + legacy : "/dashboard";
   const title = error
     ? String(error)
     : task

@@ -201,6 +201,8 @@ test("visible windows have complete counts and ordered local date ranges", () =>
     at: 1000,
     overdue: 2,
     todo: 2,
+    my_done: 1, my_todo: 1, my_overdue: 0, waiting_count: 0, waiting: [],
+    deadlines: { 1: Array(7).fill(0) }, project_progress: { 1: [300, 10] },
     risk_count: 2,
     risks: [1, 2],
     assigned: { 1: 10 },
@@ -220,6 +222,9 @@ test("visible windows have complete counts and ordered local date ranges", () =>
     { calendar: { ...calendar, days: [] } },
     { calendar: { ...calendar, bounds: Array(43).fill(0) } },
     { overview: { ...overview, week: [1] } },
+    { overview: { ...overview, deadlines: {1: [1]} } },
+    { overview: { ...overview, project_progress: {1: [1,2]} } },
+    { overview: { ...overview, waiting_count: -1 } },
     { overview: { ...overview, next_change: overview.at } },
     { overview: { ...overview, assigned: { 1: -1 } } },
     { overview: { ...overview, day: [12, 10], mine: 2 } },
@@ -316,4 +321,30 @@ test("calendar queries use local midnight including short and long days", () => 
     if (previous === undefined) delete process.env.TZ;
     else process.env.TZ = previous;
   }
+});
+
+import { atRisk, dashboardLink, metricRows } from "../src/dashboard.ts";
+
+test("Dashboard details keep the original selection and request complete data", () => {
+  const query = new URLSearchParams("day=Monday&owner=3&q=Review");
+  const path = dashboardLink(query, "risk");
+  assert.equal(path,"/dashboard?day=Monday&owner=3&q=Review&metric=risk");
+  assert.equal(scopeFor(new URL(path,"https://example.invalid")), "index");
+  assert.equal(scopeFor({pathname:"/dashboard",search:"?metric=done"}),"schedule");
+  assert.equal(dashboardLink(new URLSearchParams("metric=mine&breakdown=Low&priority=High")), "/dashboard?priority=High");
+});
+
+test("At risk shows blocked work, excludes the prerequisite and uses a strict 24-hour boundary", () => {
+  const task = { status:"To do", due:86400, owner:2, details:{} };
+  const tasks = [
+    {...task,id:1},
+    {...task,id:2,details:{blocked:1},status:"Review"},
+    {...task,id:3,due:86399,owner:3},
+    {...task,id:4,due:-1,status:"Done"},
+    {...task,id:5,details:{blocked:4}},
+  ];
+  assert.deepEqual(atRisk(tasks,0).map(t=>t.id),[2,3]);
+  assert.deepEqual(metricRows(tasks,"my-underway",2,0).map(t=>t.id),[2]);
+  assert.deepEqual(metricRows(tasks,"mine",2,0).map(t=>t.id),[1,2,5]);
+  assert.deepEqual(metricRows(tasks,"done",2,0).map(t=>t.id),[4]);
 });

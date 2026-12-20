@@ -115,6 +115,24 @@ function calendar(value: unknown) {
 function overview(value: unknown) {
   return (
     windowInfo(value) &&
+    count(value.my_done) &&
+    count(value.my_todo) &&
+    count(value.my_overdue) &&
+    count(value.waiting_count) &&
+    Array.isArray(value.waiting) &&
+    value.waiting.every(number) &&
+    object(value.deadlines) &&
+    Object.values(value.deadlines).every(
+      (days) => Array.isArray(days) && days.length === 7 && days.every(count),
+    ) &&
+    object(value.project_progress) &&
+    Object.values(value.project_progress).every(
+      (pair) =>
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        pair.every(count) &&
+        pair[0] >= pair[1],
+    ) &&
     count(value.overdue) &&
     count(value.todo) &&
     number(value.at) &&
