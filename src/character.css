@@ -356,3 +356,355 @@
     animation: none;
   }
 }
+
+/* The same two ridges fit on a small project stamp. */
+.postmark {
+  flex: none !important;
+  position: relative;
+  width: 58px;
+  height: 66px;
+  background:
+    radial-gradient(circle at 70% 45%, #fff2c2 0 15%, transparent 16%),
+    linear-gradient(150deg, #46152d, #d65461 58%, #ffc598);
+  overflow: hidden;
+  border-radius: 10px 4px 10px 10px;
+  outline: 1px dashed var(--field-border);
+  outline-offset: 3px;
+  margin: 4px;
+}
+.postmark .dawnRidge {
+  left: -145%;
+  top: 15%;
+}
+.entryMark,
+.briefActions,
+.app .ledgerTools,
+.saveStrip,
+.reviewSlip,
+.receipt span,
+.app .quickHint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.entryMark {
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+.entryMark svg {
+  height: 24px;
+  width: 29px;
+}
+.entryMark:after {
+  content: "";
+  width: 72px;
+  border-bottom: 1px dashed var(--field-border);
+}
+.briefActions,
+.app .ledgerTools,
+.saveStrip {
+  flex-wrap: wrap;
+}
+.briefActions button + button {
+  background: #391629;
+  color: #fff4f8;
+  border: 1px solid #ffccbb88;
+}
+.app .briefActions button + button:hover:enabled {
+  color: #391629;
+}
+.app .mineOnly[aria-pressed="true"],
+.app .ledgerTools [aria-pressed="true"] {
+  background: var(--sel);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.app .ledgerTools,
+.app .quickHint {
+  justify-content: space-between;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.app .ledgerTools {
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.app .ledgerTools button {
+  font-size: 13px;
+}
+.app .batchPanel {
+  margin: 10px 0;
+  padding: 12px 16px;
+  background: var(--paper);
+  border-radius: 12px;
+}
+.app .batchPanel summary {
+  margin: 0;
+  color: var(--ink);
+}
+.app .batchPanel[open] summary {
+  margin-bottom: 14px;
+}
+.app .batchPanel .inlineActions {
+  flex-wrap: wrap;
+}
+.app .batchPanel select {
+  max-width: 100%;
+}
+.app .taskRow:focus-visible,
+.app .deadlineHeading:focus,
+.app summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.app .taskRow small {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.app .taskRow:where(:hover, :focus-visible) strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.app .trail {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  padding: 14px 4px 14px 18px;
+  margin-left: 6px;
+  border-left: 1px dashed var(--field-border);
+  border-bottom: 0;
+  overflow-wrap: anywhere;
+}
+.app .trail:before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 20px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--accent);
+  background: var(--bg);
+  border-radius: 50%;
+}
+.app .trail[data-new]:before {
+  background: var(--accent);
+}
+.trail strong {
+  grid-row: 1;
+}
+.trail small {
+  grid-column: 2;
+  grid-row: 1;
+}
+.trail span {
+  grid-column: 1/-1;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.app .trail small b,
+.app .trail a {
+  color: var(--accent);
+}
+.app .trail a:hover {
+  text-decoration: underline;
+}
+.reviewSlip {
+  padding: 13px 16px;
+  background: var(--sel);
+  border-radius: 12px 3px 12px 12px;
+  overflow-wrap: anywhere;
+  margin: 16px 0;
+}
+.reviewSlip small {
+  display: block;
+  margin-top: 3px;
+}
+.app .reviewSlip svg {
+  color: var(--accent);
+  width: 26px;
+  height: auto;
+}
+.app .taskEdit .saveStrip {
+  position: sticky;
+  bottom: -36px;
+  background: var(--bg);
+  padding: 12px 0 20px;
+  border-top: 1px dashed var(--field-border);
+}
+.app .taskPanel {
+  scroll-padding: 72px 0 90px;
+}
+.app .taskEdit .saveStrip button {
+  flex: 1;
+}
+.saveStrip kbd {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.app .reminder {
+  margin: 18px 0;
+  padding: 13px 0;
+  border-block: 1px solid var(--line);
+}
+.app .reminder summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.reminder summary svg {
+  display: inline;
+  vertical-align: middle;
+  color: var(--accent);
+  margin: 0 4px;
+}
+.reminder[open] summary {
+  margin-bottom: 12px;
+}
+.receipt {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  pointer-events: none;
+  max-width: min(92vw, 460px);
+  width: max-content;
+}
+.receipt span {
+  padding: 11px 16px;
+  background: #391629;
+  color: #fff4f8;
+  border: 1px solid #f7a4ac;
+  border-radius: 14px 4px 14px 14px;
+  box-shadow: 0 5px 18px #320c2329;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.receipt .plane {
+  color: #ffcfaa;
+}
+.app .timeline .todayPin {
+  position: absolute;
+  top: -4px;
+  height: 16px;
+  border-left: 2px solid var(--ink);
+  z-index: 1;
+}
+.todayKey {
+  display: block;
+  color: var(--quiet);
+  margin-bottom: 14px;
+}
+.app .thisMonth {
+  margin-bottom: 8px;
+}
+.app .quickHint {
+  padding: 12px 16px;
+}
+.app .quickHint kbd {
+  border: 1px solid var(--field-border);
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+@media (max-width: 760px) {
+  .app .quick [role="option"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 3px 10px;
+    padding: 10px;
+  }
+  .app .quick [role="option"] span,
+  .app .quick [role="option"] small {
+    grid-column: 2;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app .quick [role="option"] svg:last-child {
+    grid-row: 1/3;
+    grid-column: 3;
+  }
+  .app .quickHint span + span,
+  .postmark,
+  .saveStrip kbd {
+    display: none;
+  }
+  .app .trail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .trail small {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .app .taskRow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .app .taskRow strong {
+    grid-column: 1/3;
+    grid-row: 2;
+  }
+  .app .taskRow .avatar {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .app .taskRow .taskStatus {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .app .taskRow > span:nth-last-child(2) {
+    grid-column: 2/4;
+    justify-self: end;
+  }
+  .app .taskRow > .tag {
+    grid-column: 1;
+    grid-row: 3;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .receipt .plane {
+    animation: dawnFlight 0.28s ease-out both;
+  }
+}
+
+.app .reviewSlip small {
+  color: var(--ink);
+  font-size: 13px;
+}
+.app .taskActions {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--field-border);
+}
+.app .saved a {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.app .filters:has(.mineOnly) label {
+  min-width: 130px;
+}
+@media (max-width: 520px) {
+  .app .filters:has(.mineOnly) {
+    display: grid;
+    grid-template-columns: 1fr 1fr minmax(0, 0.3fr) auto;
+  }
+  .app .filters:has(.mineOnly) label {
+    grid-column: 1/4;
+  }
+  .app .filters .mineOnly {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .app .filters:has(.mineOnly) select {
+    width: 100%;
+    min-width: 0;
+  }
+  .app .filters:has(.mineOnly) select:first-of-type {
+    grid-column: 1/2;
+  }
+  .app .filters:has(.mineOnly) select:last-of-type {
+    grid-column: 3/5;
+  }
+  .app .filters:has(.mineOnly) .resetFilters {
+    grid-column: 1/-1;
+  }
+}

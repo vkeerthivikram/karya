@@ -191,6 +191,7 @@ export default function WorkspaceSettings({
           <nav className="settingTabs">
             <Link
               to="/settings"
+              aria-current={!panel ? "page" : undefined}
               className={!panel ? "routeLink active" : "routeLink"}
             >
               Account
@@ -244,7 +245,11 @@ export default function WorkspaceSettings({
           )}
           {panel === "Approvals" && (
             <div className="settingPanel">
-              <h2>Access requests</h2>
+              <h2>
+                Access requests ·{" "}
+                {s.members.filter((m) => m.pending).length +
+                  s.users.filter((u) => u.role === "pending").length}
+              </h2>
               {!s.members.some((m) => m.pending) &&
                 !s.users.some((u) => u.role === "pending") && (
                   <p>There are no pending requests.</p>
@@ -275,7 +280,9 @@ export default function WorkspaceSettings({
           )}
           {panel === "Users" && (
             <div className="settingPanel">
-              <h2>People</h2>
+              <h2>
+                People · {s.users.filter((u) => u.role !== "pending").length}
+              </h2>
               {s.users.filter((u) => u.role !== "pending").map(personRow)}
             </div>
           )}

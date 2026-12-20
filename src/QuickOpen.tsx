@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Schema } from "./client";
-import { Search, Folder, CircleCheck, CornerDownLeft } from "lucide-react";
+import { Search, Folder, List, CornerDownLeft } from "lucide-react";
 
 const searchTerm = (query: string) =>
   query
@@ -70,7 +70,7 @@ export function QuickOpen({
       const info = "K-" + t.id + " · " + names.get(t.project);
       if (includes(t.title, info))
         results.push({
-          Icon: CircleCheck,
+          Icon: List,
           title: t.title,
           info,
           run: () => openTask(t),
@@ -132,7 +132,7 @@ export function QuickOpen({
             aria-expanded="true"
             aria-controls="results"
             aria-activedescendant={items[index] ? "hit-" + index : undefined}
-            placeholder="Find tasks, projects or pages…"
+            placeholder="Title, K-123, project or page…"
             value={query}
             onChange={(e) => {
               setEnter(false);
@@ -187,7 +187,10 @@ export function QuickOpen({
           <p role="status">No matches. Try a task ID or a shorter name.</p>
         )}
         <div className="quickHint">
-          Use the arrow keys to move and Enter to open.
+          <span role="status">{waiting ? "" : items.length + " shown"}</span>
+          <span>
+            <kbd>↑</kbd> <kbd>↓</kbd> Move · <kbd>Enter</kbd> Open
+          </span>
         </div>
       </div>
     </dialog>

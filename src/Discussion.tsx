@@ -96,31 +96,6 @@ export default function Discussion({
   }
   return (
     <div className="discussion">
-      <div className="inlineActions">
-        <button onClick={() => act("duplicate", reference)} disabled={busy}>
-          <Copy />
-          Duplicate
-        </button>
-        {edit && (
-          <>
-            <button onClick={() => act("archive", reference)} disabled={busy}>
-              <Archive />
-              Archive
-            </button>
-            <button
-              onClick={() =>
-                confirm(
-                  "Move this task to Trash? You can restore it in Archive.",
-                ) && act("trash", reference)
-              }
-              disabled={busy}
-            >
-              <Trash2 />
-              Delete
-            </button>
-          </>
-        )}
-      </div>
       <h3>
         <MessageSquare />
         Discussion · {rows.length}
@@ -182,6 +157,31 @@ export default function Discussion({
           <button onClick={() => respond(row.id)}>Reply</button>
         </div>
       ))}
+      <div className="inlineActions taskActions">
+        <button onClick={() => act("duplicate", reference)} disabled={busy}>
+          <Copy />
+          Duplicate
+        </button>
+        {edit && (
+          <>
+            <button onClick={() => act("archive", reference)} disabled={busy}>
+              <Archive />
+              Archive
+            </button>
+            <button
+              onClick={() =>
+                confirm(
+                  "Move this task to Trash? You can restore it in Archive.",
+                ) && act("trash", reference)
+              }
+              disabled={busy}
+            >
+              <Trash2 />
+              Delete
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

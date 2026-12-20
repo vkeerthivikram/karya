@@ -1,3 +1,4 @@
+import { Plane } from "./Character";
 import { lazy, Suspense, useState } from "react";
 import {
   Moon,
@@ -48,6 +49,9 @@ export function AuthShell({ children, title, hint, step = 0 }) {
         <Brand />
         <ThemeButton />
         <div className="entryBody">
+          <div className="entryMark" aria-hidden="true">
+            <Plane />
+          </div>
           <h1>
             {title === "Welcome back" ? (
               <>

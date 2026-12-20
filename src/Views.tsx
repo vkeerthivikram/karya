@@ -92,6 +92,7 @@ export function Timeline({ tasks, project, date, T, paging }) {
       latest = Math.max(latest, t.due);
     }
   }
+  const today = Date.now() / 1000;
   const first = earliest - 86400;
   const last = latest + 86400;
   const pos = (n) => (100 * (n - first)) / (last - first);
@@ -100,6 +101,9 @@ export function Timeline({ tasks, project, date, T, paging }) {
       <h2>
         <CalendarRange /> {date(first)} – {date(last)}
       </h2>
+      <small className="todayKey">
+        Vertical line marks today · {date(today)}
+      </small>
       {project.details.body && <p>{project.details.body}</p>}
       {project.details.due > 0 && (
         <b>Project deadline · {date(project.details.due)}</b>
@@ -115,6 +119,11 @@ export function Timeline({ tasks, project, date, T, paging }) {
           <button key={t.id} onClick={() => T(t)}>
             <strong>{t.title}</strong>
             <div>
+              <span
+                className="todayPin"
+                aria-hidden="true"
+                style={{ left: pos(today) + "%" }}
+              />
               <i
                 style={{
                   left: pos(t.details.start || t.due) + "%",
@@ -124,7 +133,14 @@ export function Timeline({ tasks, project, date, T, paging }) {
                 }}
               />
             </div>
-            <small>{date(t.due)}</small>
+            <small>
+              {t.status === "Done"
+                ? "Done · "
+                : t.due < today
+                  ? "Overdue · "
+                  : ""}
+              {date(t.due)}
+            </small>
           </button>
         )}
       />
@@ -183,11 +199,19 @@ export function Insights({ s, tasks, members, project, overview = null }) {
             <div className="row" key={m.id}>
               <strong>{m.name}</strong>
               <progress
+                aria-label={
+                  m.name +
+                  " · " +
+                  m.count +
+                  " open, capacity " +
+                  (m.capacity || 5)
+                }
                 max={Math.max(m.capacity || 5, m.count)}
                 value={m.count}
               />
               <small>
                 {m.count} / {m.capacity || 5}
+                {m.count > (m.capacity || 5) ? " · over capacity" : ""}
               </small>
             </div>
           ))}
@@ -207,7 +231,10 @@ export function Insights({ s, tasks, members, project, overview = null }) {
             </div>
           ))}
         </div>
-        <small>Based on recent activity</small>
+        <small>
+          {days.reduce((sum, x) => sum + x.n, 0)} recorded in recent activity ·
+          7 days
+        </small>
       </div>
       <div className="featurePanel">
         <h2>
@@ -233,7 +260,7 @@ export function Batch({ tasks, members, act, busy }) {
   const chosen = tasks.filter((t) => ids.includes(t.id));
   return (
     <details
-      className="featurePanel"
+      className="featurePanel batchPanel"
       onToggle={(e) => {
         if (e.currentTarget.open) setOpened(true);
       }}
@@ -267,18 +294,39 @@ export function Batch({ tasks, members, act, busy }) {
               <option value="archive">Archive</option>
             </select>
             {action === "assign" && (
-              <select name="owner">{people(members)}</select>
+              <select aria-label="Assign selected tasks to" name="owner">
+                {people(members)}
+              </select>
             )}
             {action === "priority" && (
-              <select name="priority">{opts(priorities)}</select>
+              <select aria-label="Priority for selected tasks" name="priority">
+                {opts(priorities)}
+              </select>
             )}
             {action === "status" && (
-              <select name="status">{opts(stages)}</select>
+              <select aria-label="Status for selected tasks" name="status">
+                {opts(stages)}
+              </select>
             )}
             <button className="primary" disabled={!chosen.length || busy}>
               Apply changes
             </button>
           </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              select(
+                chosen.length === tasks.length
+                  ? []
+                  : tasks.slice(0, 100).map((t) => t.id),
+              )
+            }
+          >
+            {chosen.length === tasks.length
+              ? "Clear selection"
+              : "Select this page"}
+          </button>
           {tasks.slice(0, 100).map((t) => (
             <label key={t.id}>
               <input
@@ -308,7 +356,7 @@ export function Plan({ answer, act, busy, members, contextTask }) {
   if (!titles.length) return null;
   return (
     <details className="featurePanel">
-      <summary>Review plan together</summary>
+      <summary>Review plan together · {titles.length} suggested</summary>
       <form
         onSubmit={(e) => {
           e.preventDefault();

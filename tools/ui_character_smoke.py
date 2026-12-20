@@ -19,7 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 import httpx
 
 
-def serve(port, dist="dist", extra=0):
+def serve(port, dist="dist", extra=0, viewer=0):
     from fastapi import Request
     import uvicorn
     import delivery
@@ -38,6 +38,18 @@ def serve(port, dist="dist", extra=0):
         session.add(Task(id=1, project=1, owner=1, creator=1, title="Write the README", status="Done", due=now() + 86400))
         session.add(Task(id=2, project=1, owner=1, creator=1, title="Check mobile sign-in", status="To do", due=now() + 172800))
 
+        if viewer:
+            for uid, name, role in [(2, "Noor Ali", "member"), (3, "Jess Park", "admin"), (4, "Drew Lin", "pending")]:
+                session.add(User(id=uid, uid=f"fixture{uid}", email=f"ui{uid}@example.invalid", name=name, role=role))
+            session.add(Member(project=1, user=2, active=True))
+            for tid, title, owner, status, offset, parent in [
+                (3, "Review the release notes", 2, "In progress", -1, None),
+                (4, "Check keyboard navigation", 1, "Done", 1, 3),
+                (5, "Record the product tour", 1, "To do", 3, None),
+                (6, "Prepare demo accounts", 2, "In progress", 5, None),
+            ]:
+                session.add(Task(id=tid, project=1, owner=owner, creator=1, title=title,
+                                 status=status, due=now() + offset * 86400, parent=parent))
         for i in range(3, extra + 3):
             session.add(Task(
                 id=i, project=1, owner=1, creator=1, title=f"Work {i}",
@@ -46,7 +58,8 @@ def serve(port, dist="dist", extra=0):
 
     def local_identity(request, session):
         check_api(request)
-        return session.get(User, 1)
+        uid = request.headers.get("x-fixture-user", "1") if viewer else "1"
+        return session.get(User, int(uid))
 
     app.state.local_identity = local_identity
     delivery.smtp_transport = lambda *args: None
@@ -172,7 +185,7 @@ def exercise(base):
 
 
 @contextmanager
-def fixture(dist="dist", extra=0):
+def fixture(dist="dist", extra=0, viewer=0):
     if not (Path(dist) / "index.html").is_file():
         raise SystemExit("Build Karya first with npm run build.")
     with socket.socket() as socket_probe:
@@ -182,7 +195,7 @@ def fixture(dist="dist", extra=0):
     with tempfile.TemporaryDirectory(prefix="karya-ui-") as folder:
         env = dict(os.environ, DATABASE_URL=f"sqlite:///{folder}/fixture.db")
         server = subprocess.Popen(
-            [sys.executable, "-m", __spec__.name, str(port), dist, str(extra)], env=env
+            [sys.executable, "-m", __spec__.name, str(port), dist, str(extra), str(viewer)], env=env
         )
         try:
             for _ in range(100):
@@ -203,7 +216,7 @@ def fixture(dist="dist", extra=0):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        serve(int(sys.argv[1]), sys.argv[2], int(sys.argv[3]))
+        serve(int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
     else:
         with fixture() as base:
             exercise(base)

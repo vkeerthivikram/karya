@@ -3,7 +3,8 @@
 Run python -m tools.benchmark_board_ui ../baseline-dist --pairs 8 from the
 candidate checkout after npm run build. KARYA_CHROMIUM can select a binary.
 Each JSON line is one fresh browser context. Timings are milliseconds to
-DOM mutation, including loopback HTTP for visits and the confirmed move.
+DOM mutation for visits and the first (possibly optimistic) lane change.
+Confirmed measures change event to responseEnd of the successful PATCH.
 The local arrays contain six cycles of extend, narrow to one, restore all.
 """
 
@@ -24,7 +25,7 @@ SEARCH = """async () => {
             const start = performance.now();
             set.call(input, term);
             await new Promise((resolve, reject) => {
-                const timeout = setTimeout(() => reject(Error('Search timed out: ' + term)), 3000);
+                const timeout = setTimeout(() => reject(Error('Search timed out: ' + term)), 10000);
                 const observer = new MutationObserver(() => {
                     if (input.getAttribute('value') !== term) return;
                     const cards = document.querySelectorAll('[data-task-id]');
@@ -49,7 +50,7 @@ SEARCH = """async () => {
 
 def trial(browser, base):
     page = browser.new_page(viewport={"width": 1440, "height": 950}, reduced_motion="reduce")
-    page.set_default_timeout(10000)
+    page.set_default_timeout(20000)
     page.add_init_script("""new MutationObserver((_, observer) => {
         if (document.querySelector('[data-task-id]')) {
             window.first = performance.now();
@@ -70,7 +71,7 @@ def trial(browser, base):
             status = page.locator(".properties select").first
             status.wait_for()
             page.evaluate("""document.addEventListener('change', () => {
-                const start = performance.now();
+                const start = window.writeStart = performance.now();
                 new MutationObserver((_, observer) => {
                     if (document.querySelector('[data-status="Done"] [data-task-id="2"]')) {
                         window.moved = performance.now() - start;
@@ -78,11 +79,24 @@ def trial(browser, base):
                     }
                 }).observe(document.body, {subtree: true, childList: true});
             }, {once: true, capture: true})""")
-            status.select_option("Done")
+            with page.expect_response(lambda r: r.url.endswith("/api/tasks/2") and r.request.method == "PATCH") as saved:
+                status.select_option("Done")
+            assert saved.value.ok
+            saved.value.body()
+            page.wait_for_url(base + "/projects/1/board")
+            page.locator(".taskPanel").wait_for(state="hidden")
+            results["confirmed"] = page.evaluate("""performance.getEntriesByType('resource')
+                .filter(r=>r.name.endsWith('/api/tasks/2') && r.startTime>=window.writeStart)
+                .at(-1).responseEnd-window.writeStart""")
             page.wait_for_function("window.moved")
-            results["status"] = page.evaluate("window.moved")
+            results["optimistic"] = page.evaluate("window.moved")
             card.click()
-            status.select_option("To do")
+            # The lane can move before the write and drawer navigation finish.
+            with page.expect_response(lambda r: r.url.endswith("/api/tasks/2") and r.request.method == "PATCH") as reset:
+                status.select_option("To do")
+            assert reset.value.ok
+            page.wait_for_url(base + "/projects/1/board")
+            page.locator(".taskPanel").wait_for(state="hidden")
             page.locator('[data-status="To do"] [data-task-id="2"]').wait_for()
         if "?" in view:
             results[view + " local"] = page.evaluate(SEARCH)

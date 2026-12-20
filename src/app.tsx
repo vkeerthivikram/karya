@@ -548,6 +548,12 @@ function App({ initial }) {
     null,
   );
 
+  const [receipt, confirmSave] = use("");
+  useEffect(() => {
+    if (!receipt) return;
+    const timer = window.setTimeout(() => confirmSave(""), 4200);
+    return () => window.clearTimeout(timer);
+  }, [receipt]);
   const dragging = React.useRef(null);
   const [targetLane, setTargetLane] = use("");
   const [moved, setMoved] = use<number | null>(null);
@@ -879,6 +885,23 @@ function App({ initial }) {
   useEffect(() => {
     let listen = (e) => {
       if (quick || document.querySelector(".confirmLogin[open]")) return;
+      if (e.isComposing || e.defaultPrevented) return;
+      if (
+        e.key === "/" &&
+        !modal &&
+        !projectForm &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.target.closest?.("input, textarea, select, [contenteditable]")
+      ) {
+        const field = document.querySelector<HTMLInputElement>("#search");
+        if (field) {
+          e.preventDefault();
+          field.focus();
+          field.select();
+        }
+      }
       if (e.key === "Escape") {
         T(null);
         setProjectForm(false);
@@ -903,6 +926,7 @@ function App({ initial }) {
   }
   async function act(op: Command, d: any = {}, close = true) {
     if (busy || saving.current) return;
+    confirmSave("");
     saving.current = true;
     epoch.current++;
     B(true);
@@ -1029,7 +1053,34 @@ function App({ initial }) {
             : updated,
         );
       } else await refresh();
-      if (op === "status") setMoved(d.id);
+      // A receipt describes an acknowledged write, never the optimistic row.
+      if (op === "status" && !result.replayed) setMoved(d.id);
+      if (
+        !result.replayed &&
+        result.id &&
+        (op === "create" || op === "edit" || op === "status")
+      ) {
+        const row = result.changed?.find((x) => x.id === result.id);
+        const before = s.tasks.find((x) => x.id === result.id);
+        const handoff =
+          row &&
+          (op === "create" || (editor?.task ?? before)?.owner !== row.owner);
+        confirmSave(
+          "K-" +
+            result.id +
+            " · " +
+            (op === "status"
+              ? d.status
+              : handoff
+                ? "Assigned to " + user(row.owner)
+                : op === "create"
+                  ? "Created"
+                  : "Saved"),
+        );
+      }
+      if (op === "bulk" && !result.replayed) confirmSave("Bulk changes saved");
+      if (op === "restore" && !result.replayed)
+        confirmSave("K-" + d.id + " restored");
       if (op === "project") {
         setProjectForm(false);
         nav("Board", result.id);
@@ -1281,6 +1332,16 @@ function App({ initial }) {
     (e) => e.id > (s.preferences.read || 0),
   ).length;
   const here = loc.pathname + loc.search;
+  function savedName(href: string) {
+    const [path, query] = href.split("?");
+    const [, area, id, tab] = path.split("/");
+    const projectName =
+      area === "projects" && s.projects.find((p) => String(p.id) === id)?.name;
+    const label = projectName
+      ? projectName + " · " + (tab || "board")
+      : path.slice(1).replaceAll("/", " · ");
+    return [label, ...new URLSearchParams(query).values()].join(" · ");
+  }
   function favorite() {
     const next = saved.includes(here)
       ? saved.filter((x) => x !== here)
@@ -1552,42 +1613,68 @@ function App({ initial }) {
             : undefined
         }
       >
-        {q || owner || pr || due
-          ? "No tasks match these filters."
-          : page === "My tasks"
-            ? "You have no assigned tasks."
-            : emptyText}
+        {syncError
+          ? "Refresh to check tasks."
+          : q || owner || pr || due
+            ? "No tasks match these filters."
+            : page === "My tasks"
+              ? "You have no assigned tasks."
+              : emptyText}
       </PaperEmpty>
     );
   }
-  const membershipLabels = new Map([
+  const activityLabels = new Map([
+    ["create", "Created"],
+    ["edit", "Edited"],
+    ["restore", "Restored"],
+    ["duplicate", "Duplicated"],
+    ["comment", "Commented"],
+    ["manual", "Reminder queued"],
     ["request", "Membership change requested"],
     ["approve accept", "Membership change approved"],
     ["approve reject", "Membership change rejected"],
   ]);
   function events(es) {
     if (!es.length) return null;
-    const activeTasks = new Set(
-      s.tasks.filter((t) => !t.archived).map((t) => t.id),
+    const activeTasks = new Map<number, string>(
+      s.tasks.filter((t) => !t.archived).map((t) => [t.id, t.title]),
     );
     return es.map((e) => (
-      <div className="row" key={e.id}>
-        <small>{new Date(e.at * 1000).toLocaleString()}</small>
+      <div
+        className="row trail"
+        key={e.id}
+        data-new={
+          (e.recipient === me.id && e.id > (s.preferences.read || 0)) ||
+          undefined
+        }
+      >
+        <small>
+          {e.recipient === me.id && e.id > (s.preferences.read || 0) && (
+            <b>Unread · </b>
+          )}
+          {new Date(e.at * 1000).toLocaleString()}
+        </small>
         <strong>
           {e.task && activeTasks.has(e.task) ? (
             <Link to={"/tasks/" + e.task} state={{ background }}>
-              {e.action} · K-{e.task}
+              {e.action.startsWith("status ")
+                ? "Moved to " + e.action.slice(7)
+                : (activityLabels.get(e.action) ?? e.action)}{" "}
+              · K-{e.task}
+              {activeTasks.get(e.task) && " · " + activeTasks.get(e.task)}
             </Link>
           ) : (
-            (membershipLabels.get(e.action) ?? e.action)
+            (activityLabels.get(e.action) ?? e.action)
           )}
         </strong>
-        {e.actor &&
-          user(
-            e.actor,
-            e.action.startsWith("approve ") ? "Administrator" : undefined,
-          )}{" "}
-        {e.recipient && " → " + user(e.recipient)} {e.state}
+        <span>
+          {e.actor &&
+            user(
+              e.actor,
+              e.action.startsWith("approve ") ? "Administrator" : undefined,
+            )}{" "}
+          {e.recipient && " → " + user(e.recipient)} {e.state}
+        </span>
       </div>
     ));
   }
@@ -1605,6 +1692,12 @@ function App({ initial }) {
         ? s.tasks.filter((a) => a.id === t.parent)
         : (children.get(t.id) ?? [])
     : [];
+  const openChildren = family.filter((child) => child.status !== "Done").length;
+  const sortByDue = params.get("sort") === "due";
+  const displayRows =
+    sortByDue && (page === "List" || page === "My tasks")
+      ? [...windowTasks].sort((a, b) => a.due - b.due)
+      : windowTasks;
   const templates = !draft
     ? []
     : choicesOnly
@@ -1644,6 +1737,11 @@ function App({ initial }) {
             ›
           </button>
         </section>
+        {monthKey && monthKey !== local(Date.now() / 1000).slice(0, 7) && (
+          <button className="thisMonth" onClick={() => filter({ month: "" })}>
+            Back to this month
+          </button>
+        )}
         <div className="calendar">
           {"Sun Mon Tue Wed Thu Fri Sat".split(" ").map((d) => (
             <b key={d}>{d}</b>
@@ -1775,7 +1873,7 @@ function App({ initial }) {
                 to={x}
                 onClick={() => H(false)}
               >
-                {x.slice(1).replaceAll("/", " · ")}
+                {savedName(x)}
               </Link>
             ))}
           </details>
@@ -1874,25 +1972,39 @@ function App({ initial }) {
                         </button>
                       )
                     ) : (
-                      <button
-                        className="primary"
-                        onClick={() => nav("My tasks")}
-                      >
-                        <CircleCheck /> My tasks{" "}
-                        <b>
-                          {weekSummary
-                            ? (weekSummary.mine ??
-                              weekSummary.assigned[me.id] ??
-                              0)
-                            : s.tasks.filter(
-                                (a) =>
-                                  !a.archived &&
-                                  !closedProjects.has(a.project) &&
-                                  a.owner === me.id &&
-                                  a.status !== "Done",
-                              ).length}
-                        </b>
-                      </button>
+                      <div className="briefActions">
+                        <button
+                          className="primary"
+                          onClick={() => nav("My tasks")}
+                        >
+                          <CircleCheck /> My tasks{" "}
+                          {!syncError && !loadingList && !activeFilters && (
+                            <b>
+                              {weekSummary
+                                ? (weekSummary.mine ??
+                                  weekSummary.assigned[me.id] ??
+                                  0)
+                                : s.tasks.filter(
+                                    (a) =>
+                                      !a.archived &&
+                                      !closedProjects.has(a.project) &&
+                                      a.owner === me.id &&
+                                      a.status !== "Done",
+                                  ).length}
+                            </b>
+                          )}
+                        </button>
+                        {overview && !syncError && overview.overdue > 0 && (
+                          <button
+                            onClick={() =>
+                              document.getElementById("overdue")?.focus()
+                            }
+                          >
+                            <Clock3 />
+                            {overview.overdue} overdue
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                   <div className="valley" aria-hidden="true" />
@@ -2008,7 +2120,9 @@ function App({ initial }) {
                   />
                 ) : (
                   projectView && (
-                    <div className="projectArt valley" aria-hidden="true" />
+                    <div className="postmark" aria-hidden="true">
+                      <i className="dawnRidge" />
+                    </div>
                   )
                 )}
                 <div className="characterTitle">
@@ -2054,7 +2168,12 @@ function App({ initial }) {
                         ))}
                       </span>
                       {countLabel(members.length, "member")}
-                      {(!isDawnBoard ||
+                      {((!isDawnBoard &&
+                        !syncError &&
+                        !loadingList &&
+                        !activeFilters &&
+                        taskCount > 0 &&
+                        page !== "Archive") ||
                         (showDawnProgress && taskCount > 0)) && (
                         <>
                           <span className="miniTrack">
@@ -2107,7 +2226,9 @@ function App({ initial }) {
                       {p.name}
                       {p.details.archived ? " · Archived" : ""}
                     </strong>
-                    <span>{user(p.manager)}</span>
+                    <span>
+                      {p.manager === me.id ? "You manage" : user(p.manager)}
+                    </span>
                     <ChevronRight />
                   </Link>
                 ))}
@@ -2151,7 +2272,9 @@ function App({ initial }) {
                     <input
                       id="search"
                       aria-label="Filter tasks"
-                      placeholder="Filter tasks by title or ID…"
+                      aria-keyshortcuts="/"
+                      title="Press / to filter by task title, ID, labels or custom fields"
+                      placeholder="Filter by title or ID…  /"
                       value={q}
                       onChange={(e) => filter({ q: e.target.value })}
                     />
@@ -2182,6 +2305,19 @@ function App({ initial }) {
                     <option value="">Due date</option>
                     {opts(["Overdue", "Today"])}
                   </select>
+                  {projectView && membership.get(me.id)?.active && (
+                    <button
+                      className="mineOnly"
+                      aria-pressed={owner === String(me.id)}
+                      onClick={() =>
+                        filter({
+                          owner: owner === String(me.id) ? "" : String(me.id),
+                        })
+                      }
+                    >
+                      Mine
+                    </button>
+                  )}
                   {activeFilters && (
                     <button
                       className="resetFilters"
@@ -2225,7 +2361,15 @@ function App({ initial }) {
             {page === "Archive" && !loadingList && (
               <>
                 <h2>Archive and trash</h2>
-                {!tasks.length && <PaperEmpty>No archived tasks.</PaperEmpty>}
+                {!tasks.length && (
+                  <PaperEmpty>
+                    {syncError
+                      ? "Refresh to check the archive."
+                      : activeFilters
+                        ? "No archived tasks match these filters."
+                        : "No archived tasks."}
+                  </PaperEmpty>
+                )}
                 <LaneCards
                   paging={projectPaging("archive", archive)}
                   items={tasks}
@@ -2248,7 +2392,7 @@ function App({ initial }) {
               </>
             )}
             {page === "List" && !loadingList && tasks.length > 0 && (
-              <Batch tasks={windowTasks} {...{ members, act, busy }} />
+              <Batch tasks={displayRows} {...{ members, act, busy }} />
             )}
             {page === "Board" && project && (
               <div
@@ -2380,7 +2524,31 @@ function App({ initial }) {
                 </p>
               ) : (
                 <>
-                  {list(windowTasks)}
+                  <div className="ledgerTools">
+                    <small role="status">
+                      {listTotal
+                        ? (listPage - 1) * 50 +
+                          1 +
+                          "–" +
+                          Math.min(listPage * 50, listTotal) +
+                          " of " +
+                          listTotal
+                        : "0 tasks"}
+                    </small>
+                    <button
+                      aria-pressed={sortByDue}
+                      onClick={() =>
+                        filter({
+                          sort: sortByDue ? "" : "due",
+                          page: String(listPage),
+                        })
+                      }
+                    >
+                      <CalendarDays />{" "}
+                      {listTotal > 50 ? "Due first on page" : "Due first"}
+                    </button>
+                  </div>
+                  {list(displayRows)}
                   {listTotal > 50 && (
                     <section className="inlineActions">
                       <button
@@ -2431,7 +2599,11 @@ function App({ initial }) {
                     }}
                   />
                   {day && <h2>{day}</h2>}
-                  <h2 className="deadlineHeading late">
+                  <h2
+                    className="deadlineHeading late"
+                    id="overdue"
+                    tabIndex={-1}
+                  >
                     <Clock3 /> Overdue
                   </h2>
                   {list(
@@ -2467,7 +2639,7 @@ function App({ initial }) {
               )}
             {page === "Inbox" && (
               <>
-                <h2>For you</h2>
+                <h2>For you{unread > 0 && " · " + unread + " unread"}</h2>
                 {unread > 0 && (
                   <button onClick={() => act("read", { id: s.revision })}>
                     Mark all read
@@ -2499,6 +2671,7 @@ function App({ initial }) {
                     <div key={u.id} className="row">
                       {avatar(u.id)}
                       <strong>{u.name}</strong>
+                      {u.id === me.id && <small>You</small>}
                       {project.manager === u.id
                         ? "Manager"
                         : m?.active
@@ -2767,6 +2940,29 @@ function App({ initial }) {
                   </p>
                 )}
                 <Metadata {...{ t, s }} />
+                {!t.parent &&
+                  family.length > 0 &&
+                  !syncError &&
+                  !busy &&
+                  t.status !== "Done" && (
+                    <div className="reviewSlip">
+                      <Plane />
+                      <div>
+                        <strong>
+                          {family.length - openChildren} of {family.length}{" "}
+                          {family.length === 1 ? "subtask" : "subtasks"} done
+                        </strong>
+                        <small>
+                          {openChildren
+                            ? "Finish or detach open subtasks before closing."
+                            : t.owner === me.id
+                              ? "Ready for your review. Set status to Done to close."
+                              : user(t.owner) +
+                                " reviews and closes this task."}
+                        </small>
+                      </div>
+                    </div>
+                  )}
                 <div className="properties">
                   <label>
                     <span>
@@ -2827,6 +3023,18 @@ function App({ initial }) {
             ) : (
               <form
                 className="taskEdit"
+                onKeyDown={(event) => {
+                  if (
+                    (event.metaKey || event.ctrlKey) &&
+                    event.key === "Enter" &&
+                    !event.nativeEvent.isComposing &&
+                    !busy &&
+                    edit
+                  ) {
+                    event.preventDefault();
+                    event.currentTarget.requestSubmit();
+                  }
+                }}
                 key={t.id || "new"}
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -2915,9 +3123,18 @@ function App({ initial }) {
                     choices={choicesOnly ? choices.data.items : undefined}
                   />
                   {edit && (
-                    <button className="primary" disabled={busy}>
-                      Save task
-                    </button>
+                    <div className="saveStrip">
+                      <button
+                        className="primary"
+                        disabled={busy}
+                        aria-keyshortcuts="Control+Enter Meta+Enter"
+                      >
+                        <Plane /> {busy ? "Saving…" : "Save task"}
+                      </button>
+                      <kbd>
+                        {/Mac/.test(navigator.platform) ? "⌘" : "Ctrl"} + Enter
+                      </kbd>
+                    </div>
                   )}
                 </fieldset>
               </form>
@@ -2964,46 +3181,60 @@ function App({ initial }) {
                       Convert to standalone task
                     </button>
                   )}
-                <h3>
-                  <Bell />
-                  Reminders
-                </h3>
-                {!t.wake && (
-                  <small>
-                    {t.status === "Done"
-                      ? "Completed tasks have no reminders."
-                      : "No reminder scheduled."}
-                  </small>
-                )}
-                {!!t.wake && (
-                  <small>
-                    Next check · {new Date(t.wake * 1000).toLocaleString()}
-                  </small>
-                )}
-                {edit && t.status !== "Done" && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      act("manual", { ...ref, ...values(e) });
-                    }}
-                  >
-                    <textarea
-                      name="body"
-                      defaultValue={
-                        mode === "Draft" && contextTask === t.id ? answer : ""
-                      }
-                      aria-label="Reminder message"
-                      placeholder="Optional message"
-                    />
-                    <button disabled={busy}>Send reminder</button>
-                  </form>
-                )}
+                <details
+                  className="reminder"
+                  open={
+                    !!t.wake ||
+                    (mode === "Draft" && contextTask === t.id && !!answer)
+                  }
+                >
+                  <summary>
+                    <Bell />
+                    Reminders
+                  </summary>
+                  {!t.wake && (
+                    <small>
+                      {t.status === "Done"
+                        ? "Completed tasks have no reminders."
+                        : "No reminder scheduled."}
+                    </small>
+                  )}
+                  {!!t.wake && (
+                    <small>
+                      Next check · {new Date(t.wake * 1000).toLocaleString()}
+                    </small>
+                  )}
+                  {edit && t.status !== "Done" && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        act("manual", { ...ref, ...values(e) });
+                      }}
+                    >
+                      <textarea
+                        name="body"
+                        defaultValue={
+                          mode === "Draft" && contextTask === t.id ? answer : ""
+                        }
+                        aria-label="Reminder message"
+                        placeholder="Optional message"
+                      />
+                      <button disabled={busy}>Send reminder</button>
+                    </form>
+                  )}
+                </details>
                 <Discussion
                   key={t.id}
                   {...{ api, t, s, act, user, edit, reference: ref, busy }}
                 />
                 <details className="history">
-                  <summary>Activity</summary>
+                  <summary>
+                    Activity · {s.events.filter((e) => e.task === t.id).length}{" "}
+                    recent
+                  </summary>
+                  {!s.events.some((e) => e.task === t.id) && (
+                    <small>No recent changes in this view.</small>
+                  )}
                   {events(s.events.filter((e) => e.task === t.id))}
                 </details>
               </>
@@ -3011,6 +3242,14 @@ function App({ initial }) {
           </div>
         </div>
       )}
+      <div role="status" aria-atomic="true" className="receipt">
+        {receipt && !busy && !err && !syncError && !modal && !quick && (
+          <span>
+            <Plane />
+            {receipt}
+          </span>
+        )}
+      </div>
       {focus.isError && (
         <button className="toast" onClick={() => focus.refetch()}>
           Could not load task. Retry
