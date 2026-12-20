@@ -10,13 +10,13 @@ Karya uses one React client and one FastAPI application. PostgreSQL holds the wo
 
 ## Start with a task
 
-Follow the [recorded release review](media/karya.webm). Asha owns the completed child. Noor owns the overdue parent. Closing the parent is a separate decision, even when the child count reads 1/1.
+In the [recorded release review](media/karya.webm), Asha has finished her subtask. The counter reads 1/1, but Noor still has to review and close the overdue parent task.
 
 ![Noor closes a task. FastAPI checks its version and operation key, then commits, replays a saved result or rejects a conflict. Reloading fetches visible work.](diagrams/task-update.png)
 
 [Full-size image](diagrams/task-update.png) · [Editable Excalidraw file](diagrams/task-update.excalidraw)
 
-The diagram shows the PostgreSQL write path. The recording uses SQLite for portability. A reload tests persistence across browser reads. It cannot demonstrate PostgreSQL locking or a hosted worker.
+The diagram shows how PostgreSQL handles a write. The recording uses SQLite for portability. Reloading confirms that the change persists. It doesn't test PostgreSQL locking or a hosted worker.
 
 ## Code map
 
@@ -34,7 +34,7 @@ The diagram shows the PostgreSQL write path. The recording uses SQLite for porta
 
 Hosted sign-in exchanges a recent Firebase ID token with verified email and TOTP evidence at `POST /api/session`. The client then signs out of Firebase. The workstation verifies password and authenticator locally. Both paths issue a session with a stored token digest. The hosted `__session` cookie is HttpOnly, Secure, SameSite Strict and scoped to `/api`. Browser API calls use the same origin and the `X-Karya` header.
 
-The normal lifetime is seven days. Renewal and fresh authentication serve different purposes. A privileged change can return 428 after five minutes even in an active session. The client prompts for MFA on the same account and retries once. Revocation stops subsequent authenticated reads. It cannot erase an already rendered offline view.
+A session normally lasts seven days. Even if the session renews, a privileged change can return 428 once the last MFA check is more than five minutes old. The client prompts for MFA on the same account and retries once. Revocation stops subsequent authenticated reads. It cannot erase an already rendered offline view.
 
 | Decision | Rule |
 | --- | --- |
@@ -48,11 +48,11 @@ The normal lifetime is seven days. Renewal and fresh authentication serve differ
 
 ## Reads, retries and concurrent changes
 
-- **Scope before rendering.** `GET /api/state` selects the workspace for the authenticated viewer. Board lanes, task lists, timeline and archive support partial reads. `GET /api/tasks/{tid}/focus` loads task context. A URL or a cached link conveys no permission.
-- **Keep totals independent of loaded cards.** PostgreSQL maintains `task_stage_totals` in the task transaction. The board can show a total before fetching every lane page. Filtering changes the visible set. Clear filters before comparing full-project progress.
-- **Distinguish a retry from a new edit.** Status PATCH requires the task version and an operation key of 12–64 letters, digits, underscores or hyphens. Retry a lost response with the same key and payload. A reused key with a different payload returns 409. For a stale version, reload, review the new state and issue a fresh change.
-- **Serialize competing writes.** On PostgreSQL, `begin_command` takes a transaction-scoped advisory lock per actor before reading receipts. Project and task locks protect shared edits. Receipts are scoped to the actor. Settings, provider tests and AI calls are excluded, so avoid blindly retrying provider requests.
-- **Refresh active views.** Local tabs use authenticated long polling. Visible hosted tabs check the revision periodically. A revision check alone does not prolong a login.
+- `GET /api/state` selects the workspace for the authenticated viewer. Board lanes, task lists, timeline and archive support partial reads. `GET /api/tasks/{tid}/focus` loads task context. The API checks access even if the viewer has a saved link.
+- PostgreSQL maintains `task_stage_totals` in the same transaction as the task update. The board can show a total before fetching every lane page. Filtering changes the visible set. Clear filters before comparing full-project progress.
+- A status PATCH requires the task version and an operation key of 12–64 letters, digits, underscores or hyphens. Retry a lost response with the same key and payload. A reused key with a different payload returns 409. For a stale version, reload, review the new state and issue a fresh change.
+- On PostgreSQL, `begin_command` takes a transaction-scoped advisory lock per actor before reading receipts. Project and task locks protect shared edits. Receipts are scoped to the actor. Receipts exclude settings, provider tests and AI calls. Check the outcome before retrying a provider request.
+- Local tabs use authenticated long polling. Visible hosted tabs check the revision periodically. A revision check alone does not prolong a login.
 
 ## What happens after a deadline
 
@@ -60,11 +60,11 @@ The normal lifetime is seven days. Renewal and fresh authentication serve differ
 
 For a Monday 10:00 deadline under those defaults, the first warning is due Sunday at 10:00. An open task becomes eligible for its first overdue notice Monday at 10:00 and escalation Thursday at 10:00. Worker availability affects actual delivery. The manager and assignee can be the same person, in which case simultaneous notices can be combined.
 
-`send` records a mail job. `claim` checks the current task, owner, deadline, recipient and membership, then leases eligible work for 90 seconds. `dispatch` contacts the provider outside the transaction. A job that became stale before claim is discarded. Failures back off from five minutes to an hour with a limit of eight attempts. Provider idempotency keys reduce duplicate sends if a process crashes after submission. Acceptance, delivery receipts and inbox visibility are separate observations.
+`send` records a mail job. `claim` checks the current task, owner, deadline, recipient and membership, then leases eligible work for 90 seconds. `dispatch` contacts the provider outside the transaction. The worker discards stale jobs before claiming them. Failures back off from five minutes to an hour with a limit of eight attempts. Provider idempotency keys reduce duplicate sends if a process crashes after submission. Check provider acceptance, delivery receipts and the recipient's inbox separately.
 
 ## Astra and contract changes
 
-Astra selects project context for the requested mode. Search and Risks answer different questions from Plan, which returns editable suggestions. Check the selected project, assignee and deadline before applying a plan. Provider access can incur cost and expose submitted context. Keep credentials server-side. [Astra tests](../test_astra.py) cover behavior independently of the browser.
+Astra selects project context for the requested mode. Plan returns suggestions you can edit. Check the selected project, assignee and deadline before applying a plan. The provider sees the submitted context and may charge for the request. Keep credentials server-side. [Astra tests](../test_astra.py) cover behavior independently of the browser.
 
 After editing a request or response model, regenerate the client contract from the repository root and inspect the diff.
 

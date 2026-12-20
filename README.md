@@ -1,12 +1,17 @@
 # Karya
 
-Karya is a project workspace for teams that need to know **who can see a project, who owns the next step, and what happens when a deadline slips**. A manager requests access for a teammate, an administrator approves it, and each task or subtask gets its own assignee and deadline.
+Karya lets teams assign tasks and subtasks to different people, each with their own deadline. A manager requests project access for a teammate, and an administrator approves it. Karya reminds the assignee when work is overdue and escalates unresolved delays to the manager.
 
-[**Watch the narrated tour (4 min 12 sec)**](docs/media/karya-tour.mp4) · [23-second preview](docs/media/karya.webm) · [Run a live demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Infrastructure](docs/infra.md) · [Deployment](docs/deployment.md)
+[**Original MP4 (4 min 12 sec)**](docs/media/karya-tour.mp4) · [23-second preview](docs/media/karya.webm) · [Run a live demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Infrastructure](docs/infra.md) · [Deployment](docs/deployment.md)
+
+https://github.com/user-attachments/assets/a8209cde-399c-457d-88b0-5d8a1a5b0258
+
+In the tour, Drew joins the project, Asha splits the work and Noor closes an overdue review. When Jess approves Drew's removal, Drew tries the saved link again and Asha checks who inherited the unfinished task.
+
+<details>
+<summary>Preview the board and browse tour chapters</summary>
 
 [![Play the narrated Karya tour. The Pilot launch board shows two completed tasks and an overdue release review.](docs/media/pilot-launch.png)](docs/media/karya-tour.mp4)
-
-**Follow one launch from approval to handover.** Watch Drew join the project, Asha split the work, Noor close an overdue review, and Jess approve a membership change. At the end, Drew tries the saved link again and Asha checks who owns the unfinished task.
 
 | Time | Chapter | What to look for |
 | --- | --- | --- |
@@ -19,13 +24,15 @@ Karya is a project workspace for teams that need to know **who can see a project
 | 3:15 | Astra | Edit a sample plan and create only the reviewed tasks |
 | 3:37 | Handover | Approved removal, denied access and reassignment with the original deadline |
 
-The MP4 includes synthetic English narration, on-screen captions and chapter markers. If your Markdown viewer shows a file page, download the MP4 to play it. The [silent preview](docs/media/karya.webm) focuses on the overdue review and its effect on Analytics.
+</details>
 
-Both recordings use the built React app and local API with disposable SQLite data and test identities. Sign-in and MFA are skipped. The longer tour shows real local reminder jobs captured before external delivery and a prepared Astra response to demonstrate the review step. No live AI service or external inbox is used.
+The MP4 includes synthetic English narration, on-screen captions and chapter markers. If the player doesn't load, open the [original MP4](docs/media/karya-tour.mp4) and download it. The [silent preview](docs/media/karya.webm) focuses on the overdue review and its effect on Analytics.
+
+Both recordings use the built React app and local API with disposable SQLite data and test accounts. They skip sign-in and MFA. The longer tour captures real reminder jobs before they leave the local system. It uses a prepared Astra response so you can see how to review a plan. Neither recording calls a live AI service or sends mail to an external inbox.
 
 ## Try it locally
 
-Choose the [two-minute sample board](docs/demo.md#rehearse-with-sample-data) for a disposable walkthrough. For a persistent workspace, use Python 3.14, Node.js 24 with npm, and a running Docker daemon. Run these commands from the repository root in a shell without `DATABASE_URL` or `K_SERVICE` overrides.
+Use the [two-minute sample board](docs/demo.md#rehearse-with-sample-data) to try Karya without keeping the data. For a persistent workspace, use Python 3.14, Node.js 24 with npm, and a running Docker daemon. Run these commands from the repository root in a shell without `DATABASE_URL` or `K_SERVICE` overrides.
 
 ```sh
 python3.14 -m venv .venv
@@ -34,7 +41,7 @@ npm ci
 ./karya local
 ```
 
-The launcher type-checks and builds the frontend, starts or reuses PostgreSQL 17 on loopback port 55498, runs Alembic and serves [Karya on port 8177](http://127.0.0.1:8177). Use the same computer for the browser. Keep the workstation server private.
+The launcher type-checks and builds the frontend. It starts or reuses PostgreSQL 17 on loopback port 55498, runs Alembic and serves [Karya on port 8177](http://127.0.0.1:8177). Open the link on the same computer and keep the server private.
 
 1. On first launch, enter your own email and a unique password of at least 12 characters. Scan the locally generated QR code and enter the current authenticator code. The first account becomes administrator. There are no default credentials or sample projects.
 2. Sign in and save recovery codes privately under **Settings → Account**. Sessions normally last seven days with renewal during use. Sensitive changes can require a new MFA sign-in after five minutes.
@@ -48,7 +55,7 @@ Stop the foreground server with Ctrl+C. Docker retains the database in `karya-lo
 
 - **Local email** uses Resend. Verify `krya-mail.vkvikram.com`, scope a sending key to that domain and open **Settings → Email → Send test and save**. This sends a real test to the administrator from `reminders@krya-mail.vkvikram.com`. Check the inbox separately. An environment `RESEND_KEY` overrides the saved local key.
 - **Astra** uses an administrator-selected model under **Reminders & AI**. Try Summary or Risks before Plan. Review the proposed titles, shared assignee and deadline before creating tasks. Use only project content approved for the selected provider.
-- **Optional local environment** — run `test -e .env || install -m 600 .env.example .env`, edit the private file and restart. The launcher reads an allowlist of server variables. Shell values win. Keep keys out of the bundle, screenshots and commits. The core board works without an AI provider.
+- To set local environment variables, run `test -e .env || install -m 600 .env.example .env`, edit the private file and restart. The launcher reads an allowlist of server variables. Shell variables override file values. Keep keys out of the bundle, screenshots and commits. The core board works without an AI provider.
 
 ## Find the right view
 
@@ -63,7 +70,7 @@ Stop the foreground server with Ctrl+C. Docker retains the database in `karya-lo
 | Change access | Team, `/admin/approvals` | Request, approval and transfer of unfinished work on removal |
 | Recover work | Archive | Restore archived or deleted items |
 
-Share `/tasks/{id}` for a direct link. Back closes a drawer opened from the workspace. A fresh link closes to its project board. Legacy `/?task={id}` links also work. Sign-in resumes private routes and the server checks access. Filters can appear in the URL, so keep sensitive search terms out of shared links. Favourites and saved views are device-local.
+Share `/tasks/{id}` to link directly to a task. If you opened the drawer from the workspace, Back closes it. If you followed a direct link, closing the drawer takes you to the project board. Legacy `/?task={id}` links also work. Sign-in resumes private routes and the server checks access. Filters can appear in the URL, so keep sensitive search terms out of shared links. Favourites and saved views are device-local.
 
 Tasks support labels, custom fields, one blocking dependency, one level of subtasks and repeat intervals of 1, 7, 14 or 30 days. Completion schedules the next future occurrence. Attachments are limited to ten per task and 1 MiB each. Treat downloads as untrusted because there is no malware scanner.
 
@@ -107,7 +114,7 @@ node tools/test-validation.mjs
 .venv/bin/python -m tools.ui_character_smoke
 ```
 
-The browser smoke test uses the built client and a temporary SQLite database. For real local authentication, approvals, PostgreSQL and captured mail, leave `./karya local` running and run `.venv/bin/python verify_local.py` in another terminal. It uses a disposable database and temporary SMTP sink. Keep cloud database overrides unset. See the [verification record](docs/verification.md), [local sweep](docs/local-sweep.md) and [workflow benchmarks](docs/workflow-performance.md) for scope and limitations.
+The browser smoke test uses the built client and a temporary SQLite database. To test sign-in, approvals and captured mail with PostgreSQL, leave `./karya local` running and run `.venv/bin/python verify_local.py` in another terminal. It uses a disposable database and temporary SMTP sink. Keep cloud database overrides unset. See the [verification record](docs/verification.md), [local sweep](docs/local-sweep.md) and [workflow benchmarks](docs/workflow-performance.md) for scope and limitations.
 
 ## Where to go next
 

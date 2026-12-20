@@ -20,13 +20,13 @@ Use this runbook to choose a release path. The [Karya workflow](../.github/workf
 
 ## Before any database change
 
-1. Record the target Google project, Neon database and branch, current Alembic revision, deployed Cloud Run image digest, Hosting release and candidate Git commit. Confirm that the frontend and API can coexist with the intermediate schema.
+1. Record the target Google project, Neon database and branch, current Alembic revision, deployed Cloud Run image digest, Hosting release and candidate Git commit. Confirm that the frontend and API can both work with the intermediate schema.
 2. Make a protected database backup and restore it to an isolated target. Compare user, project, membership, task and event counts. Keep mail and worker callbacks disconnected from restored data. Record the recovery point and the operator responsible for restoration.
-3. Run `.venv/bin/alembic heads` in the checkout. At this revision the single head is `cc3d9927ad32`. Rehearse the upgrade on the restored copy. Check legacy task details, especially integer ranges for `blocked` and `start`. Allow for JSONB conversion, table locks, new indexes, disk use and stage-total initialization on older deployments.
-4. Verify grants as the runtime role, including stage totals, notes, receipts, sessions, mail jobs and sequences. Exercise a task status write as well as a read. See [provision_db.py](../provision_db.py) and [migration notes](operations.md).
+3. Run `.venv/bin/alembic heads` in the checkout. This checkout has one migration head, `cc3d9927ad32`. Rehearse the upgrade on the restored copy. Check legacy task details, especially integer ranges for `blocked` and `start`. Allow for JSONB conversion, table locks, new indexes, disk use and stage-total initialization on older deployments.
+4. Verify grants as the runtime role, including stage totals, notes, receipts, sessions, mail jobs and sequences. Read a task, then change its status. See [provision_db.py](../provision_db.py) and [migration notes](operations.md).
 5. Run **verify** and inspect the results. The workflow checks the client build, validations, dependency audits, Python tests, generated types, disposable PostgreSQL, container import and both Terraform roots. These checks cannot verify hosted account enrollment or external delivery.
 
-For a local PostgreSQL smoke run, use a **fresh disposable localhost database** with `DATABASE_URL` set to it in an isolated shell. Confirm the target before running Alembic. The localhost guard in [verify_postgres.py](../verify_postgres.py) runs after the migration command and cannot protect the preceding command. Never use the persistent workstation database for this test.
+Use a **fresh disposable localhost database** for the PostgreSQL smoke test. Set `DATABASE_URL` in an isolated shell and check its target before running Alembic. [verify_postgres.py](../verify_postgres.py) checks for localhost only after Alembic has run. Never point this test at the persistent workstation database.
 
 ```sh
 .venv/bin/alembic upgrade head
@@ -35,7 +35,7 @@ For a local PostgreSQL smoke run, use a **fresh disposable localhost database** 
 
 ## First deployment only
 
-The checked-in configuration targets the upstream owner, repository, domain and sender. Forks must replace those assumptions in the [launcher](../karya), [workflow](../.github/workflows/ci.yml), [provisioner](../provision_db.py), [federation policy](../infra/bootstrap/github.tf), Firebase setup and mail links before provisioning. Do not grant an unrelated repository access.
+The configuration names the upstream owner, repository, domain and sender. Before provisioning a fork, change those values in the [launcher](../karya), [workflow](../.github/workflows/ci.yml), [provisioner](../provision_db.py), [federation policy](../infra/bootstrap/github.tf), Firebase setup and mail links. Do not grant an unrelated repository access.
 
 1. Install the [local prerequisites](../README.md#try-it-locally), Google Cloud CLI, Firebase CLI, GitHub CLI and Terraform 1.12.2. Confirm the billing account, DNS ownership, dedicated Neon database and verified Resend sender. Use a trusted desktop.
 2. Run the following from the repository root. Review the proposed project and billing changes before accepting the Terraform plan. Budget alerts do not enforce a spending limit.
@@ -58,7 +58,7 @@ For the alternative privileged local release, follow [deploy.md](deploy.md). Its
 
 ## Subsequent releases
 
-Skip bootstrap and foundation. After the backup drill and verification, dispatch **deploy** for the reviewed main commit. Select **rotate_mail** only for a planned key change. Verify the new secret is used and a controlled message arrives before retiring the old key. When applying Terraform later, supply the current deployed digest to avoid accidentally restoring an older API.
+Skip bootstrap and foundation. After the backup drill and verification, dispatch **deploy** for the reviewed main commit. Select **rotate_mail** only for a planned key change. Confirm that the service uses the new secret and that a test message reaches an inbox you control before retiring the old key. When applying Terraform later, supply the current deployed digest to avoid accidentally restoring an older API.
 
 ## Verify the release
 

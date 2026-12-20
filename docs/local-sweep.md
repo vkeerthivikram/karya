@@ -7,18 +7,18 @@
 - The production frontend build and 19 Python tests passed. The PostgreSQL smoke suite covered the append-only audit guard, access checks and nine AI modes with isolated provider responses. No cloud deployment, external deliveries or paid requests were made during this sweep.
 - The full Chromium workflow covered signup, verification, MFA, approval, membership, concurrent PM and assignee edits, task lifecycle, overdue email, escalation, cooldown, recovery, session revocation and ownership transfer. Mailpit captured test email. Test records lived in disposable databases.
 - Two simultaneous versioned edits produced one success and one conflict. The saved value matched the winner and the version advanced once. Losing the response after a create and retrying produced one task. Stale updates rolled back, and a second tab received the confirmed change.
-- Chromium 160, Firefox 162 and WebKit 27.2 passed navigation and keyboard checks and page-width checks at 320, 390 and 1,280 CSS pixels. Chromium axe-core 4.10.3 scans found no automated WCAG 2.0/2.1 A or AA violations on login, dashboard, board in both themes, task detail, assistant and settings. Manual screen reader review and physical devices remain outside this coverage.
+- Chromium 160, Firefox 162 and WebKit 27.2 passed navigation, keyboard and layout checks at 320, 390 and 1,280 CSS pixels. Chromium axe-core 4.10.3 scans found no automated WCAG 2.0/2.1 A or AA violations on login, dashboard, board in both themes, task detail, assistant and settings. We did not test with a screen reader or on physical devices.
 - The local update endpoint previously left 17 requests waiting past a five-second server shutdown. It now waits for disconnect or a revision signal and cancels the other listener. Two consecutive three-engine runs shut down cleanly.
 
 ## AI boundaries
 
-A focused task could be omitted from the 250 earliest deadlines. The client now sends its ID separately. The server prioritizes it within the authorized project and fills the remaining slots with unfinished tasks first. Archived, missing and cross-project selections return 404 before quota is consumed. Workload totals cover all unarchived tasks.
+The previous query could skip the selected task if 250 other tasks had earlier deadlines. The client now sends its ID separately. The server prioritizes it within the authorized project and fills the remaining slots with unfinished tasks first. Archived, missing and cross-project selections return 404 before quota is consumed. Workload totals cover all unarchived tasks.
 
 The test used 301 visible tasks. It verified the selected task, 250-record limit, truncation flag, aggregate counts, role restrictions, absence of account emails and provider credentials, and separation of instruction-like titles and labels from system instructions. Chromium also confirmed that a reload never replays a pending generation and a late answer cannot populate a revisited view. These checks cover application behavior. The separate live follow-up below covers four specific cases.
 
 ## Live AI follow-up · 18 December 2026
 
-The opt-in follow-up exercised FastAPI's AI route with a test employee, disposable SQLite records and the configured OpenAI gpt-6.3-astra model at medium reasoning. Only synthetic task content went to OpenAI with storage disabled. The live calls bypassed interactive login and did not increment the workspace counter. Eight billable requests across two passes reported 56,747 input and 370 output tokens.
+The optional live test called FastAPI's AI route with a test employee, disposable SQLite records and the configured OpenAI gpt-6.3-astra model at medium reasoning. Only synthetic task content went to OpenAI with storage disabled. The live calls bypassed interactive login and did not increment the workspace counter. Eight billable requests across two passes reported 56,747 input and 370 output tokens.
 
 | Scenario | Final result | Response time |
 |---|---|---:|
@@ -27,9 +27,9 @@ The opt-in follow-up exercised FastAPI's AI route with a test employee, disposab
 | Title search across 1,500 tasks | Only #1500 cited | 2.44 s |
 | Explicit focus and full workload | #1500, correct title, 1,500 total and 750 open for member 2 | 2.34 s |
 
-The first search missed “Cobalt lighthouse calibration” because the 250-record cutoff preceded matching. Ask and Search now rank explicit task references and matching title words within the authorized project before applying that cutoff. An explicit selection still wins. The automated reproduction returned task 5 instead of 302 before the fix and passed afterward. Archived and foreign selections were rejected before provider contact. All 19 Python tests and the separate PostgreSQL smoke suite passed.
+The first search missed "Cobalt lighthouse calibration" because the search checked only the first 250 records. Ask and Search now rank explicit task references and matching title words within the authorized project before applying that cutoff. An explicit selection still takes priority. The automated reproduction returned task 5 instead of 302 before the fix and passed afterward. Archived and foreign selections were rejected before provider contact. All 19 Python tests and the separate PostgreSQL smoke suite passed.
 
-These are individual samples. The title ranker uses up to 12 words and 12 explicit references. It cannot guarantee retrieval for paraphrases without overlapping words, or exhaustive analysis of all 1,500 records. The prompt checks cover specific markers and refusal behavior, not every possible injection.
+Each result describes one test case. The title ranker uses up to 12 words and 12 explicit references. It cannot guarantee retrieval for paraphrases without overlapping words, or exhaustive analysis of all 1,500 records. The prompt checks cover specific markers and refusal behavior. Other injection attempts may behave differently.
 
 To repeat, run `PYTHONPATH=. .venv/bin/python tools/live_ai.py --live-small` or use `--live-large`. Each option sends two paid requests with local Astra configuration. Keep this outside automated CI.
 

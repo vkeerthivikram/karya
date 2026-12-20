@@ -4,13 +4,15 @@ See [the interaction and navigation follow-up](interaction-performance.md) for t
 
 19 December 2026 · [Original build ac85e46](https://github.com/vkeerthivikram/karya/commit/ac85e46d4af21e3daf806353c73c831abec5aceb) · [Benchmark](../tools/benchmark.py) · [Earlier pass](bulk-performance.md)
 
-**15 of 15 routes loaded faster** on a 1,500-task project. The sum of medians fell from 1,501.5 to 961.5 ms, a **1.56×** speedup. The same routes totaled 1,041.5 ms before the List index. This spread includes normal run-to-run variation. The [earlier pass](bulk-performance.md) recorded 1,484.5 → 1,457.5 ms. The new comparison uses fresh runs of both builds. This is an equal-weight comparison of direct visits. It excludes login and hosted network time.
+All 15 routes loaded faster on a 1,500-task project. The sum of medians fell from 1,501.5 to 961.5 ms, a **1.56×** speedup. The same routes totaled 1,041.5 ms before the List index. This spread includes normal run-to-run variation. The [earlier pass](bulk-performance.md) recorded a drop from 1,484.5 to 1,457.5 ms. This retest used fresh runs of both builds and weighted each direct visit equally. It excludes login and hosted network time.
 
-The whole-app target remains unmet. A 100× improvement on this benchmark would allow 15.015 ms total, or 1.00 ms per visit. The existing measurement includes two animation-frame callbacks. At 60 Hz the interval between successive frames alone is about 16.7 ms. Even making all application work instantaneous could not meet the target at that refresh rate. The archive API exceeded 100× on a large project. Archiving 100 tasks through the API at 15,000 tasks took 58.6 ms instead of 12,871.8 ms (219.66×).
+The app missed the overall target. A 100× improvement on this benchmark would allow 15.015 ms total, or 1.00 ms per visit. The existing measurement includes two animation-frame callbacks. At 60 Hz the interval between successive frames alone is about 16.7 ms. The timer alone rules out that target at this refresh rate.
+
+The archive API exceeded 100× on a large project. Archiving 100 tasks through the API at 15,000 tasks took 58.6 ms instead of 12,871.8 ms (219.66×).
 
 ## Direct browser visits and interactions
 
-Times are in milliseconds. The original, optimized build before the List index, and final build each ran twice, with three samples per run. Speedup compares original and final medians. The first 15 rows make up the route comparison. The browser waits for a view heading, a card on Board, or an open drawer for a direct task URL, then two frames. Drawer and status actions poll readiness in pairs of frames. The 30-task series includes the first navigation. The edit starts at submission on a 1,498-link chain. Every save requires a successful server response.
+Times are in milliseconds. We tested three builds twice each, with three samples per run. The middle build includes the optimizations up to the List index but excludes the index itself. Speedup compares original and final medians. The first 15 rows make up the route comparison. The browser waits for a view heading, a card on Board, or an open drawer for a direct task URL, then two frames. Drawer and status actions poll readiness in pairs of frames. The 30-task series includes the first navigation. The edit starts at submission on a 1,498-link chain. Every save requires a successful server response.
 
 | Visit or action | Original samples | Before index | Final samples | Original | Final | Speedup |
 |---|---|---|---|---:|---:|---:|
@@ -61,7 +63,9 @@ On the 300-task board, four of 18 status updates exceeded 80 ms on each build. T
 
 ## Where the time goes
 
-Separate diagnostic runs before adding the List index start a DOM observer before navigation and check the expected content. List requires 50 rows, the correct last title and the page count. Board requires all three lanes and a known card. Drawer requires the title and enabled status selector. Status timing requires a closed drawer and the card in its new lane. The test also checks that the server returned the incremented version. Times below are medians of 12 trials per case after one excluded warm-up. Previous is the local build from the [first pass](bulk-performance.md). Frame 2 is the second animation callback following DOM readiness. Server time covers the state request or PATCH up to response headers and overlaps other work.
+Before adding the List index, we ran a separate diagnostic. A DOM observer started before navigation and checked each view for the expected content. List requires 50 rows, the correct last title and the page count. Board requires all three lanes and a known card. Drawer requires the title and enabled status selector. Status timing requires a closed drawer and the card in its new lane. The test also checks that the server returned the incremented version.
+
+Times below are medians of 12 trials per case after one excluded warm-up. Previous is the local build from the [first pass](bulk-performance.md). Frame 2 is the second animation callback following DOM readiness. Server time covers the state request or PATCH up to response headers and overlaps other work.
 
 | View and task count | DOM original | DOM previous | DOM pre-index | Frame 2 original | Frame 2 pre-index | Server original | Server pre-index |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -78,9 +82,11 @@ Separate diagnostic runs before adding the List index start a DOM observer befor
 
 ## Archive and home
 
-Three fresh databases per size and build. List measures submission, automatic confirmation, the committed response, task 51 replacing the first row and two frames. List server measures the same POST through response headers. The List POST went from 258 to 12 SQL statements and the API POST from 508 to 10. The API then archives the next 100 untouched tasks. Each run verifies all 150 changes and all 150 events in PostgreSQL. The List request now also returns its replacement page. This avoided a second network round trip. On the 15,000-task project, the UI took 105.7 ms compared with 89 ms in the earlier local pass. That earlier build had already downloaded the entire task catalog when the timer started. The new List fetches only 50 tasks up front. A command replay returns a receipt and refreshes current data.
+Each build used three fresh databases per project size. List measures submission, automatic confirmation, the committed response, task 51 replacing the first row and two frames. List server measures the same POST through response headers. The List POST went from 258 to 12 SQL statements and the API POST from 508 to 10. The API then archives the next 100 untouched tasks. Each run verifies all 150 changes and all 150 events in PostgreSQL.
 
-The first 15,000-task invocation on the final build spanned a three-hour pause. All samples are included. Treat its 508.8 ms home result with caution. The final build also measured List navigation to 50 rows and two frames at 79.1, 64 and 62.3 ms at this size.
+The List request now returns its replacement page, saving a network round trip. On the 15,000-task project, the UI took 105.7 ms compared with 89 ms in the earlier local pass. That earlier build had already downloaded the entire task catalog when the timer started. The new List fetches only 50 tasks up front. A command replay returns a receipt and refreshes current data.
+
+The first 15,000-task run on the final build included a three-hour pause. We kept all samples. Treat its 508.8 ms home result with caution. The final build also measured List navigation to 50 rows and two frames at 79.1, 64 and 62.3 ms at this size.
 
 | Visit or action | Original samples | Before index | Final samples | Original | Final | Speedup |
 |---|---|---|---|---:|---:|---:|

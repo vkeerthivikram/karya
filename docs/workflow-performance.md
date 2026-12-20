@@ -2,11 +2,13 @@
 
 19 December 2026 · Local PostgreSQL 17.12 · Production React bundle · Playwright Chromium · [Benchmark](../tools/benchmark.py) · [Previous comparison](interaction-performance.md)
 
-**All 15 routes had lower median times to usable content.** The sum of those medians was 627.3 → 509.3 ms (1.23×). At 15,000 tasks, Timeline content took 277.95 → 49.65 ms (5.60×). A project settings save took 234.4 → 23.5 ms (9.97×). All five previously slower actions had lower medians on the matched retest. Both archive sizes had a slower worst case. The 300-task Board API also took longer.
+Usable content appeared sooner at the median on all 15 routes. The sum of route medians fell from 627.3 to 509.3 ms (1.23×). At 15,000 tasks, Timeline content appeared in 49.65 ms, down from 277.95 ms (5.60×). Saving project settings took 23.5 ms, down from 234.4 ms (9.97×).
+
+All five actions that slowed down in the previous report had lower medians on the matched retest. The slowest archive operation took longer at both batch sizes. The 300-task Board API also took longer.
 
 ## Previously slower actions
 
-These are the five increases in the [earlier report](interaction-performance.md#direct-visits-and-interactions). The new columns compare that report’s final build with this one on fresh fixtures. All times are milliseconds. The last column counts pairs in which the updated build had a lower run median. Pairs that tie do not count as faster.
+These five actions took longer in the [earlier report](interaction-performance.md#direct-visits-and-interactions). We tested that report's final build and this one on fresh fixtures. All times are milliseconds. The last column counts pairs in which the updated build had a lower run median. Pairs that tie do not count as faster.
 
 | Action | Earlier report | Pooled medians | Pooled p95 | Pairs faster |
 |---|---:|---:|---:|---:|
@@ -16,7 +18,7 @@ These are the five increases in the [earlier report](interaction-performance.md#
 | List archive 50 | 102.4 → 103.6 | 107 → 98.65 | 124.1 → 223.5 | 10 / 12 |
 | API archive 100 | 56.2 → 58.3 | 52.2 → 45.6 | 68.7 → 124.2 | 9 / 12 |
 
-The independent visit check showed Timeline content in **54 → 37.05 ms** and Team content in **29.45 → 25.85 ms**. The save cases check the resulting data in the browser, API or database. The SQL count for a dependency edit was 17 → 7, and the two archive counts were 12 → 9 and 10 → 8 respectively.
+The independent check measured when content appeared. Timeline fell from 54 to 37.05 ms and Team from 29.45 to 25.85 ms. The save tests verify the result in the browser, API or database. A dependency edit went from 17 SQL statements to 7. The two archive tests went from 12 to 9 and 10 to 8, respectively.
 
 At 12 trials the nearest-rank archive p95 is the single slowest observation per build. In one of the slower 50-task trials, the server took 173.93 ms of the 223.5 ms total. Two separate 100-task trials took 124.2 and 122.9 ms, beyond the earlier maximum of 68.7 ms. All samples are included. The data cannot establish whether these spikes recur under production load.
 
@@ -24,7 +26,8 @@ At 12 trials the nearest-rank archive p95 is the single slowest observation per 
 
 PostgreSQL now locks only the task ID, creator and version during bulk archive or trash. The update returns the existing public task fields once, in the original request order, without first reading and materializing the full task records. Project membership, row and project locks, relationship and version checks, event ordering, receipts and List refill are unchanged. The query count and wire contract are unchanged. No migration is needed.
 
-Measured the real `POST /api/do/bulk` endpoint through in-process FastAPI TestClient on a cloud development computer with loopback PostgreSQL 17.12. Firebase account lookup and mail scheduling were mocked. Two projects had 15,000 synthetic tasks each with 200- or 3,840-character descriptions. Each case used 12 matched pairs with alternating before/after order after two warm-up pairs. Both versions archived the same task IDs with a committed reset between trials. The fixture checks ordered task/event IDs, full descriptions, incremented versions, cleared reminders and List refill. The comparison changes only the bulk implementation; the database, server and other code are shared.
+We called `POST /api/do/bulk` in process with FastAPI TestClient on a cloud development machine. PostgreSQL 17.12 ran on loopback. The test mocked Firebase account lookup and mail scheduling.
+ Two projects had 15,000 synthetic tasks each with 200- or 3,840-character descriptions. Each case used 12 matched pairs with alternating before/after order after two warm-up pairs. Both versions archived the same task IDs with a committed reset between trials. The fixture checks ordered task/event IDs, full descriptions, incremented versions, cleared reminders and List refill. Only the bulk implementation changed. Both versions used the same database, server and other code.
 
 | Batch | Body chars | Median before → after | Pairs faster |
 |---|---:|---:|---:|
@@ -33,24 +36,26 @@ Measured the real `POST /api/do/bulk` endpoint through in-process FastAPI TestCl
 | 50, with List refill | 3,840 | 65.93 → 57.64 ms | 9 / 12 |
 | 100, direct API | 3,840 | 72.41 → 62.55 ms | 12 / 12 |
 
-The clearest result was the 100-task batch with long descriptions (13.6% lower median). Short descriptions at 100 tasks showed only a small median difference. This is an endpoint measurement, not a browser or hosted benchmark; it does not establish production tail latency or a whole-app speedup. To reproduce, run migrations into a new loopback database named `perf_archive`, set `DATABASE_URL` to that database, then run `PYTHONPATH=. .venv/bin/python tools/benchmark_archive.py`. The script writes fixture data and reports all measured samples. Drop the disposable database after the run.
+For a 100-task batch, the median fell 13.6% with long descriptions and changed little with short descriptions. This test covers one endpoint. It excludes browser and hosted timings, so it cannot establish production tail latency or a whole-app speedup.
+
+To reproduce, run migrations into a new loopback database named `perf_archive`, set `DATABASE_URL` to that database, then run `PYTHONPATH=. .venv/bin/python tools/benchmark_archive.py`. The script writes fixture data and reports all measured samples. Drop the disposable database after the run.
 
 ## What changed
 
 * Timeline reads up to 128 tasks at a time in deadline, rank and task ID order. The first window includes project totals, date bounds and child progress. Later pages recheck access and revision. Focused tasks still load their full details.
-* Team can reuse a matching Board, List or schedule already held in memory. A direct visit reads the roster and current counts. Switching tabs on a 15,000-task Board needed 1 → 0 workspace reads. A project rename can update the open page without fetching every task.
+* Team can reuse a matching Board, List or schedule already held in memory. A direct visit reads the roster and current counts. Switching tabs on a 15,000-task Board now takes 0 workspace reads, down from 1. A project rename can update the open page without fetching every task.
 * A write with an idempotency key checks its actor, receipt and rate limit before applying a versioned change. The merge base is read after taking the project lock. A normal status move can update the task, append its event and store its receipt together. Stale or replayed writes still refresh where needed.
 * The browser keeps drafts and their original versions during background updates. Compatible saves merge confirmed fields, titles and counts. Opening an editor uses project titles and any needed templates. A complete Board can filter locally. Partial boards, Quick Open and off-page tasks still use authorized reads.
 * Dashboard, Calendar, Analytics, Archive and the assistant request narrower data. Day windows use local midnight boundaries. The client checks for time-driven changes on resume even if there was no new activity.
 
-Early timings are excluded because the scratch checkout let Tailwind scan development dependencies. Rebuilding the unchanged reference with normal Git exclusions produced 51,316 bytes of CSS. The updated build scans only the UI and produces 51,345 bytes. At gzip level 6 the initial JavaScript and stylesheet together cost 152,406 → 154,245 bytes, excluding fonts and sign-in code. At phone and desktop widths, limiting the scan left geometry and computed styles unchanged in 35 checks covering all routes, Quick Open, the editor and sign-in.
+We excluded early timings because the scratch checkout let Tailwind scan development dependencies. Rebuilding the unchanged reference with normal Git exclusions produced 51,316 bytes of CSS. The updated build scans only the UI and produces 51,345 bytes. At gzip level 6 the initial JavaScript and stylesheet grew from a combined 152,406 to 154,245 bytes, excluding fonts and sign-in code. At phone and desktop widths, limiting the scan left geometry and computed styles unchanged in 35 checks covering all routes, Quick Open, the editor and sign-in.
 
 ## Direct visits at 1,500 tasks
 
-Each arrow goes from the previous build to the updated one. The table compares medians and 95th percentiles in milliseconds alongside decoded API bytes. The comparison starts with the working tree saved immediately after the [interaction work](interaction-performance.md), including changes beyond `ac85e46`. The comparison uses 96 completed local runs in alternating order. An interrupted editor run was discarded and repeated from a fresh database. Each pair starts with separate databases, the same fixture and the migrations for that build. Earlier numbers were collected separately and differ from this retest.
+Each arrow goes from the previous build to the updated one. The table compares medians and 95th percentiles in milliseconds alongside decoded API bytes. The baseline was the working tree saved immediately after the [interaction work](interaction-performance.md), including changes beyond `ac85e46`. We alternated builds for 96 completed local runs. We discarded an interrupted editor run and repeated it on a fresh database. Each pair starts with separate databases, the same fixture and the migrations for that build. Earlier numbers were collected separately and differ from this retest.
 
-* The original visit timer waits for a card or the route heading and then two animation frame callbacks. There are 24 samples per route per build, three from each of eight fresh databases. Their sum of medians was **862.5 → 767.5 ms (1.12×)**.
-* The independent content observer requires usable content such as a Timeline task, a Team member and the project settings control, 50 List rows, or the correct task title and enabled status control. Four fresh databases contributed 12 visits each after one excluded round. The sum of content medians was **627.3 → 509.3 ms (1.23×)**. The second frame after content totaled **878 → 731.75 ms (1.20×)**. These are separate runs. An animation frame callback is an estimate of display timing.
+* The original visit timer waits for a card or the route heading and then two animation frame callbacks. There are 24 samples per route per build, three from each of eight fresh databases. The sum of route medians fell from **862.5 to 767.5 ms (1.12×)**.
+* The independent content observer requires usable content such as a Timeline task, a Team member and the project settings control, 50 List rows, or the correct task title and enabled status control. Four fresh databases contributed 12 visits each after one excluded round. The sum of content medians fell from **627.3 to 509.3 ms (1.23×)**. The second frame after content fell from **878 to 731.75 ms (1.20×)**. These are separate runs. An animation frame callback is an estimate of display timing.
 * The p95 columns use the nearest rank from pooled observations. Treat them as diagnostics given the sample sizes. Bytes are decoded API bodies through the observation window, excluding the local update listener. The small metadata differences include the public sign-in configuration now returned with state.
 
 | Route | Original timer | Original p95 | Content | Content p95 | Frame 2 | API bytes |
@@ -71,9 +76,9 @@ Each arrow goes from the previous build to the updated one. The table compares m
 | Project assistant | 67 → 49 | 81 → 65 | 52.75 → 36.55 | 70.8 → 46.5 | 71.45 → 52.95 | 317,210 → 83,236 |
 | Task 1,500 | 59 → 58.5 | 65 → 64 | 47.05 → 44.3 | 64.9 → 55.1 | 57.2 → 48.95 | 42,243 → 42,254 |
 
-The original timer had higher medians on Board (+0.5 ms). No content median increased. The second frame took longer on Projects (+0.6 ms). Projects took longer to reach that second frame in all four pairs. The content p95 also increased on Projects (27.6 → 33.6 ms) and Settings (39.4 → 40.5 ms). Faster medians do not rule out slower individual visits.
+The original timer had higher medians on Board (+0.5 ms). No content median increased. The second frame took longer on Projects (+0.6 ms). Projects took longer to reach that second frame in all four pairs. The content p95 also increased on Projects (27.6 to 33.6 ms) and Settings (39.4 to 40.5 ms). Faster medians do not rule out slower individual visits.
 
-These totals weight all 15 routes equally. The earliest [PostgreSQL comparison](postgres-performance.md) recorded 3,775.5 ms, giving a historical ratio of 4.92×. The later [baseline](regression-performance.md) recorded 1,501.5 ms, giving 1.96×. Those measurements were taken separately. **The 100× whole-app target remains unmet.** A 100× change from the earliest total would allow about 2.5 ms per visit, less than a single frame at 60 Hz.
+These totals weight all 15 routes equally. The earliest [PostgreSQL comparison](postgres-performance.md) recorded 3,775.5 ms, giving a historical ratio of 4.92×. The later [baseline](regression-performance.md) recorded 1,501.5 ms, giving 1.96×. These separate runs fell short of the 100× whole-app target. A 100× change from the earliest total would allow about 2.5 ms per visit, less than a single frame at 60 Hz.
 
 ## Board, drawer and status
 
@@ -93,11 +98,11 @@ The original drawer and status timers poll in pairs of frames and wait another p
 
 In the independent profile, content appeared 0.1 ms later on the 300-task Board, 0.2 ms later in its drawer and 0.3 ms later in the 1,500-task drawer. Their p95 increases were larger, at 6.5, 4.4 and 4.8 ms. The 300-task status update reached its second frame 0.95 ms later despite an earlier lane change.
 
-An additional mouse test varied the delay before each click from 0 to 15 ms. There were 64 measured clicks per build and size for each case. On a fresh 1,500-task Board the drawer was usable in 11.6 → 11.7 ms and its second frame took 24.1 → 22.85 ms. Repeated opens took 7.25 → 7.4 ms and 22.8 → 22.2 ms respectively. That test used the same Board and drawer logic before the final editor request change. Fractions of a millisecond are too small to infer a user-visible difference here.
+An additional mouse test varied the delay before each click from 0 to 15 ms. There were 64 measured clicks per build and size for each case. On a fresh 1,500-task Board the time to a usable drawer rose from 11.6 to 11.7 ms and the time to its second frame fell from 24.1 to 22.85 ms. On repeated opens, these times changed from 7.25 to 7.4 ms and from 22.8 to 22.2 ms respectively. That test used the same Board and drawer logic before the final editor request change. Fractions of a millisecond are too small to infer a user-visible difference here.
 
 ## Save paths
 
-The original dependency test changes task 1,500 to depend on task 1,498, then reads the title and dependency back. Its polling timer measured **91 → 87 ms**. The remaining operations in this table start at 15,000 tasks. Each archive repetition gets a new database. The List time includes the replacement row and two frames. The 100-task completion test checks for 67 changed rows and 100 events. The reorder test moves tasks across a 5,000-card lane, separating initial normalization from later moves.
+The original dependency test changes task 1,500 to depend on task 1,498, then reads the title and dependency back. The polling time fell from **91 to 87 ms**. The remaining operations in this table start at 15,000 tasks. Each archive repetition gets a new database. The List time includes the replacement row and two frames. The 100-task completion test checks for 67 changed rows and 100 events. The reorder test moves tasks across a 5,000-card lane, separating initial normalization from later moves.
 
 | Operation | Samples | Elapsed | Speedup | SQL |
 |---|---:|---:|---:|---:|
@@ -123,11 +128,11 @@ The dedicated editor test uses five measured writes per case on each of two fres
 | Sparse 15,000 | 326.35 → 118.25 | 62.75 → 32.25 | 72.15 → 45 | 22.23 → 16.45 | 12 → 7 |
 | Chain 15,000 | 346.1 → 116.7 | 95.85 → 53.55 | 103.45 → 71.05 | 55.705 → 36.3 | 17 → 7 |
 
-A separate test isolates the final change to dependency validation. Each action has 16 measured saves per version on a 15,000-task project. With thousands of independent pairs, selecting one two-task chain took 69.7 → 27.04 ms and 14 → 7 SQL statements. With a wide tree of children and prerequisites, the same check took 63.84 → 42.27 ms and 11 → 7 statements. A single long chain took 39.13 → 38.27 ms and 7 → 7 statements. The test rejected a cycle and a missing prerequisite on a reachable branch, and accepted an edit with an unrelated broken link. The [unit suite](../test_karya.py) checks that restoring 100 independent branches still reads their leaves together.
+A separate test isolates the final change to dependency validation. Each action has 16 measured saves per version on a 15,000-task project. With thousands of independent pairs, selecting one two-task chain went from 69.7 to 27.04 ms and from 14 to 7 SQL statements. With a wide tree of children and prerequisites, the same check went from 63.84 to 42.27 ms and from 11 to 7 statements. A single long chain went from 39.13 to 38.27 ms and used 7 statements in both builds. The test rejected a cycle and a missing prerequisite on a reachable branch, and accepted an edit with an unrelated broken link. The [unit suite](../test_karya.py) checks that restoring 100 independent branches still reads their leaves together.
 
 ## Large projects
 
-All start at 15,000 tasks. The first visit to each view is excluded. The Team test adds 500 people to the workspace, half of them project members, and scrolls to the final entry. Board to Team and back measure in-app tab clicks. A tab can reuse a current authorized snapshot. For those two rows, bytes and reads cover workspace requests only. A dash means the fixture did not record a count.
+Each test starts with 15,000 tasks and excludes the first visit to each view. The Team test adds 500 people to the workspace, half of them project members, and scrolls to the final entry. Board to Team and back measure in-app tab clicks. A tab can reuse a current authorized snapshot. For those two rows, bytes and reads cover workspace requests only. A dash means the fixture did not record a count.
 
 | Workflow | Samples | Content | Frame 2 | Reads or writes | Bytes |
 |---|---:|---:|---:|---:|---:|
@@ -152,9 +157,11 @@ All start at 15,000 tasks. The first visit to each view is excluded. The Team te
 | Board with children | 8 | 74.1 → 40.5 | 78.85 → 50.9 | 2 → 1 | 352,356 → 23,239 |
 | Calendar, 42 days | 8 | 294.95 → 90.25 | 303.35 → 100.9 | 9 → 1 | 3,200,321 → 267,086 |
 
-For Team with 501 people, the pooled content median changed by only 0.35 ms. The two individual run medians both increased, with a median change of +2.5 ms, and the pooled content p95 rose from 55.5 to 62.3 ms. Both runs reached the second frame sooner. These ten samples per build leave the content result inconclusive. Selecting a Dashboard day also gave mixed results. Content and the first frame were earlier (17.65 → 3.7 and 18.3 → 8.7 ms), but the second frame was later in both pairs (22.05 → 26.6 ms overall).
+For Team with 501 people, the pooled content median changed by only 0.35 ms. The two individual run medians both increased, with a median change of +2.5 ms, and the pooled content p95 rose from 55.5 to 62.3 ms. Both runs reached the second frame sooner. Ten samples per build leave the content result inconclusive.
 
-The navigation test checks the final task’s full description, 10,000 pending tasks on the selected day, the persisted change to task 51 on List page two, the renamed choice in a subsequent editor and the exact match for a pasted ID. Archive restores the final row after four successful creates. The spread test uses 7,500 parent/child pairs, 2,400-character bodies and deadlines across all 42 calendar cells.
+Selecting a Dashboard day also gave mixed results. Content and the first frame were earlier (17.65 to 3.7 and 18.3 to 8.7 ms), but the second frame was later in both pairs (22.05 to 26.6 ms overall).
+
+The navigation test checks the final task's full description, 10,000 pending tasks on the selected day, the persisted change to task 51 on List page two, the renamed choice in a subsequent editor and the exact match for a pasted ID. Archive restores the final row after four successful creates. The spread test uses 7,500 parent/child pairs, 2,400-character bodies and deadlines across all 42 calendar cells.
 
 ## Reads, history and short load test
 
@@ -178,13 +185,13 @@ Full snapshots use the original 150-row pages. The first six rows summarize eigh
 
 The 300-task Board API took longer in six of eight pairs. Its median rose from 8.7 to 11.3 ms, with a median increase of 1.2 ms across pairs. The browser content measurement for the same size rose by 0.1 ms. The full 30-task read also rose by 0.05 ms.
 
-The Locust runs used five simulated users on one account, with a 100 ms pause and eight seconds per run. Across 8 runs per build, median throughput was 39.965 → 41.49 requests/s, and the median of the reported p95 values was 39.5 → 32.5 ms. Both builds reported zero failures in all runs. This short run includes client think time and cannot establish maximum throughput.
+The Locust runs used five simulated users on one account, with a 100 ms pause and eight seconds per run. Across 8 runs per build, median throughput rose from 39.965 to 41.49 requests/s, and the median of the reported p95 values fell from 39.5 to 32.5 ms. Both builds reported zero failures in all runs. This short run includes client think time and cannot establish maximum throughput.
 
-In a separate check with 300 visible events, the server returned the expected 200 event IDs in order for every request. Each full walk returned all task IDs exactly once. At 1,500 tasks and five concurrent clients, the median for Board was 37.12 → 28.48 ms, Team with 501 people was 40.15 → 25.06 ms and the full workspace was 317.87 → 276.07 ms. There were 110 observations for Board and Team and 50 complete page walks per build.
+In a separate check with 300 visible events, the server returned the expected 200 event IDs in order for every request. Each full walk returned all task IDs exactly once. At 1,500 tasks and five concurrent clients, the median for Board fell from 37.12 to 28.48 ms, Team with 501 people fell from 40.15 to 25.06 ms and the full workspace fell from 317.87 to 276.07 ms. There were 110 observations for Board and Team and 50 complete page walks per build.
 
 ## Many projects
 
-The Team endpoint was also called on a growing history. One manager starts with a single project and gains 499 more. The last two cases use an administrator with the same memberships. An unrelated project stays private throughout. Each row pools 12 requests per build from two databases, after one warm-up per case. Each request checks the revision and the exact 200 IDs in order against an independent query.
+This test measures the Team endpoint as the manager's project history grows. One manager starts with a single project and gains 499 more. The last two cases use an administrator with the same memberships. An unrelated project stays private throughout. Each row pools 12 requests per build from two databases, after one warm-up per case. Each request checks the revision and the exact 200 IDs in order against an independent query.
 
 | Activity on Team | Median | p95 | SQL |
 |---|---:|---:|---:|
@@ -198,7 +205,7 @@ The Team endpoint was also called on a growing history. One manager starts with 
 | Admin after the gap | 20.455 → 14.93 | 28.06 → 21.16 | 5 → 2 |
 | Admin, 1,000 new visible events | 17.065 → 11.155 | 64.23 → 22.16 | 5 → 2 |
 
-At five or more active memberships the server first looks within 512 event IDs below and including the visible revision. If the feed is still short, it finds the 200 most recent project heads below that range. There is no need to inspect a project whose newest event is older than all 200. Separate visibility rules still apply to global events and an administrator’s approvals.
+At five or more active memberships the server first looks within 512 event IDs below and including the visible revision. If the feed is still short, it finds the 200 most recent project heads below that range. There is no need to inspect a project whose newest event is older than all 200. Separate visibility rules still apply to global events and an administrator's approvals.
 
 ## Correctness and release notes
 

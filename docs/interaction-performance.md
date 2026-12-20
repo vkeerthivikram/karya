@@ -4,13 +4,15 @@ See the [workflow follow-up](workflow-performance.md) for the Timeline, Team and
 
 19 December 2026 · Local PostgreSQL 17.12 and headless Chromium · [Harness](../tools/benchmark.py) · [Prior results](regression-performance.md)
 
-**The 30-task drawer went from 55 to 27 ms. The 300-task status change went from 64 to 63 ms.** Both use the original browser timers. The [content check](#why-the-two-timers-differ) found that the correct card appeared in its new lane in 20.9 ms, down from 28 ms. The status timer's 1 ms difference alone is too small to establish a reliable improvement.
+The original browser timers recorded a drop from 55 to 27 ms for opening a drawer at 30 tasks and from 64 to 63 ms for changing status at 300 tasks. The 1 ms difference alone tells us little. The [content check](#why-the-two-timers-differ) measured when the card appeared in its new lane. That time fell from 28 to 20.9 ms.
 
 Across 15 direct visits at 1,500 tasks, the sum of medians fell from **933 to 880 ms** (5.7% less time, 1.06×). Eleven routes improved, two tied and two were slower. All 15 were faster than the historical original, which totaled 1,501.5 ms (1.71× comparing across runs). The historical 100× goal remains unmet. These equal-weight visits exclude process startup, login, external providers and hosted network time.
 
 ## Direct visits and interactions
 
-Previous means the exact local build at the beginning of this pass, after the List index. Updated includes the current optimizations. Historical original is the older [ac85e46](https://github.com/vkeerthivikram/karya/commit/ac85e46d4af21e3daf806353c73c831abec5aceb) measurement. Speedup compares the two local builds. Each has three runs of three samples per action. The final run added a home-only shortcut that does not run on these direct routes. The first 15 rows form the route total. The first two runs of the updated build already include the hashed theme script. The large-project navigation test and first profile used the same build. Each column of samples is in run order. All times are milliseconds.
+The "Previous" build already had the List index. "Updated" includes this round of changes. "Historical original" refers to the [ac85e46](https://github.com/vkeerthivikram/karya/commit/ac85e46d4af21e3daf806353c73c831abec5aceb) measurement. Speedup compares the two local builds.
+
+Each build has three runs of three samples per action. The final run added a home-only shortcut that does not run on these direct routes. The first 15 rows form the route total. The first two runs of the updated build already include the hashed theme script. The large-project navigation test and first profile used the same build. Each column of samples is in run order. All times are milliseconds.
 
 | Visit or action | Previous samples | Updated samples | Previous | Updated | Speedup | Historical original |
 |---|---|---|---:|---:|---:|---:|
@@ -43,13 +45,13 @@ Previous means the exact local build at the beginning of this pass, after the Li
 
 ## Why the two timers differ
 
-The original interaction timer checks for the drawer in pairs of animation frames and waits two more frames after detection. It can spend two extra frames waiting even when the element becomes ready in the same frame. Task links now use one click handler on the workspace. For a normal click React commits navigation and focuses the drawer before control returns. Modified clicks and opening links in a new tab keep their browser behavior. This removes a polling interval, so the ratio from the original timer overstates the reduction in actual rendering work.
+The original interaction timer checks for the drawer in pairs of animation frames and waits two more frames after detection. The drawer can be ready immediately and still wait two frames for detection. Task links now use one click handler on the workspace. For a normal click React commits navigation and focuses the drawer before control returns. Modified clicks and opening links in a new tab keep their browser behavior. This removes a polling interval, so the ratio from the original timer overstates the reduction in actual rendering work.
 
 The separate observer in [the benchmark](../tools/benchmark.py) starts before each action. Drawer readiness requires the right title and an enabled status control. Status readiness requires the drawer to close and the correct card to appear in its new lane. Every PATCH must succeed and advance the expected version. Server time ends at response headers. Frame 2 is the second frame callback after the observed change. The callbacks are sensitive to when in a frame the change occurred.
 
-We ran two profiles of 12 trials after one excluded warm-up per action and build, pooling samples before computing medians. The second profile added Timeline and Team to check the slower direct route results. Those two have 12 observations per build. Timeline requires a real task button. Team requires both the project editor and a member row. Both appeared sooner in this check.
+For each action and build, we excluded one warm-up and pooled two sets of 12 trials to calculate the median. The second profile added Timeline and Team to check the slower direct route results. Those two have 12 observations per build. Timeline requires a real task button. Team requires both the project editor and a member row. Both appeared sooner in this check.
 
-The drawer result is mixed. At 30 tasks the DOM was ready in 11.55 ms instead of 12.45 ms. The second callback came later (30.05 vs 21.95 ms), so the 2.04× change in the original timer should not be read as a 2× improvement in visible rendering. At 300 tasks the saved card appeared 7.1 ms sooner, and the second callback also came sooner.
+At 30 tasks the DOM was ready in 11.55 ms instead of 12.45 ms. The second callback came later (30.05 vs 21.95 ms), so the original timer's 2.04× speedup doesn't establish that the drawer rendered 2× faster. At 300 tasks the saved card appeared 7.1 ms sooner, and the second callback also came sooner.
 
 | Interaction | Previous DOM | Updated DOM | Previous frame 2 | Updated frame 2 | Previous server | Updated server |
 |---|---:|---:|---:|---:|---:|---:|
@@ -68,7 +70,7 @@ The drawer result is mixed. At 30 tasks the DOM was ready in 11.55 ms instead of
 
 ## Repeat check before caching the theme
 
-Before the startup asset change, the first six samples gave 64 → 64.5 ms for status at 300 tasks. We kept that result and ran four additional alternating pairs of three trials per build with `--boards-only`. The pooled medians were 64 → 64 ms. Drawer 30 measured 56.5 → 28 ms in the same 18 trials. The earlier six previous-build samples are the first six in the direct visit table. These diagnostics are separate from the updated-build comparison above.
+Before the startup asset change, the first six samples showed a rise from 64 to 64.5 ms for a status change at 300 tasks. We kept that result and ran four additional alternating pairs of three trials per build with `--boards-only`. Both builds had a pooled median of 64 ms. Opening the drawer at 30 tasks fell from 56.5 to 28 ms in the same 18 trials. The six original samples for the previous build are the first six in the direct visit table. These diagnostics are separate from the updated-build comparison above.
 
 | Action | Extra 12 previous | Extra 12 updated | Initial 6 updated | Previous 18 | Updated 18 |
 |---|---|---|---|---:|---:|
@@ -84,7 +86,7 @@ Before the startup asset change, the first six samples gave 64 → 64.5 ms for s
 
 ## Large-project navigation
 
-With 15,000 tasks, Board used to inherit the page number from List, which caused it to load the entire task catalog. It now fetches one board page with counts. A complete dashboard still reads all tasks. Continuations now use the same 2,000-row limit as the first page. The normal compact API default remains 500. A superseded route cancels its pending fetch. Reusing an already complete workspace avoids redundant reads on compatible routes.
+On the 15,000-task project, switching from List to Board carried over the List page number. Board then loaded the entire catalog. It now fetches one board page with counts. A complete dashboard still reads all tasks. Continuations now use the same 2,000-row limit as the first page. The normal compact API default remains 500. A superseded route cancels its pending fetch. Reusing an already complete workspace avoids redundant reads on compatible routes.
 
 Each build had one excluded warm-up and three trials. Dashboard waits for the distribution to include all 15,000 tasks. Tab navigation starts on List page two with task 51 visible and ends with a card, correct totals for all lanes and two frames. Request counts and decoded bytes include only workspace and catalog responses.
 
@@ -95,7 +97,9 @@ Each build had one excluded warm-up and three trials. Dashboard waits for the di
 
 ### Cold home and archive checks
 
-The first cold home comparison slowed from 143.3 to 165.6 ms. The signed-in home route now mounts the loaded board directly. Sign-in, legacy task links, approval and empty workspaces retain their existing entry flow. Below are five fresh databases per build after that change, alternating which build ran first. List ready starts at navigation. List archive starts after selection and waits for the committed response, replacement rows and two frame callbacks. The API then archives another 100 tasks. All 150 rows and events are checked in PostgreSQL.
+The first cold home comparison slowed from 143.3 to 165.6 ms. The signed-in home route now mounts the loaded board directly. Sign-in, legacy task links, approval and empty workspaces retain their existing entry flow.
+
+After that change, we tested five fresh databases per build and alternated which build ran first. List ready starts at navigation. List archive starts after selection and waits for the committed response, replacement rows and two frame callbacks. The API then archives another 100 tasks. All 150 rows and events are checked in PostgreSQL.
 
 | Action | Previous samples | Updated samples | Previous | Updated | Speedup | Historical original |
 |---|---|---|---:|---:|---:|---:|

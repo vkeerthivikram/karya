@@ -4,13 +4,13 @@ This report covers the first pass. See [the regression follow-up](regression-per
 
 19 December 2026 · Local production builds · Baseline [ac85e46](https://github.com/vkeerthivikram/karya/commit/ac85e46d4af21e3daf806353c73c831abec5aceb) · [Benchmark script](../tools/benchmark.py)
 
-On a 15,000-task project, a 100-task archive through the API took **52.5 ms**, down from **12,960.2 ms** (247×). The List view exposes 50 tasks per page. Archiving that page took **89 ms** through the next paint, down from **6,611.6 ms** (74×). Opening the workspace at `/` took 166 ms instead of 881 ms (5.3×).
+On a 15,000-task project, a 100-task archive through the API took **52.5 ms**, down from **12,960.2 ms** (247×). List shows 50 tasks per page. Archiving that page took **89 ms** through the next paint, down from **6,611.6 ms** (74×). Opening the workspace at `/` took 166 ms instead of 881 ms (5.3×).
 
-**Karya did not reach 100× across the app.** The [existing 15-route comparison](postgres-performance.md) at 1,500 tasks improved from 1,484.5 to 1,457.5 ms (1.02×). This sums equally weighted route medians. It does not predict how long any one session takes.
+The app fell short of the 100× target. At 1,500 tasks, the [15-route comparison](postgres-performance.md) fell from 1,484.5 to 1,457.5 ms (1.02×). Each route contributes its median once, regardless of how often a user visits it.
 
 ## Bulk archive and home
 
-All times are milliseconds. Before and After are medians of three fresh databases per size. Each trial started with a manager, one project, three stages, 200-character descriptions and no task dependencies. The 1,500-task case matches the existing project size. The 15,000-task case tests how the same operations scale at ten times that size.
+The table reports median times in milliseconds. Each build used three fresh databases per project size. Each trial started with a manager, one project, three stages, 200-character descriptions and no task dependencies. The 1,500-task case matches the existing project size. The 15,000-task case tests how the same operations scale at ten times that size.
 
 | Operation | Project tasks | Baseline samples | Updated samples | Before | After | Speedup |
 |---|---:|---|---|---:|---:|---:|
@@ -26,11 +26,11 @@ All times are milliseconds. Before and After are medians of three fresh database
 - Home measures navigation to `/`, the redirect to the first project, the first visible card and two animation frames. The test checks all lane counts.
 - List archive starts when the form submits after selecting 50 rows. It includes automatic confirmation, the server response, replacement of the first row by task 51 and two animation frames. List server is the same request measured by the server's timing middleware. Do not add these times together.
 - The API trial then sends the next 100 untouched tasks to `POST /api/do/bulk`. It includes the HTTP round trip and decoding the result. The test verifies 150 changed versions, 150 archive events and the untouched rows in PostgreSQL. SQL statements for the 50-item request fell from 258 to 12 and for the 100-item request from 508 to 12. Counts include session and receipt checks.
-- Only three samples went into each median. API time varied enough that the larger project sometimes finished sooner. Use these measurements as local estimates.
+- Each median covers just three samples. API time varied enough that the larger project sometimes finished sooner. Use these measurements as local estimates.
 
 ## Direct visits and interactions
 
-Each build ran twice with three trials per run. Medians pool all six samples for each build. The first 15 rows form the comparison. Visits use the existing view readiness checks and two animation frames. The task visit opens the drawer. At 60 Hz, even a single frame takes about 16.7 ms. A 100× gain on this route comparison would require an average of 0.99 ms per visit, below the measurement’s frame waits. The dependency edit starts at submission, after opening the editor and selecting a prerequisite in a 1,498-link chain.
+Each build ran twice with three trials per run. Medians pool all six samples for each build. The first 15 rows form the comparison. Visits use the existing view readiness checks and two animation frames. The task visit opens the drawer. At 60 Hz, even a single frame takes about 16.7 ms. A 100× gain on this route comparison would require an average of 0.99 ms per visit, below the measurement's frame waits. The dependency edit starts at submission, after opening the editor and selecting a prerequisite in a 1,498-link chain.
 
 | Route or interaction | Baseline samples | Updated samples | Before | After | Speedup |
 |---|---|---|---:|---:|---:|
@@ -59,7 +59,9 @@ Each build ran twice with three trials per run. Medians pool all six samples for
 | Status 1500 | 64, 97, 62, 64, 64, 97 | 64, 64, 65, 65, 65, 97 | 64 | 65 | 0.98× |
 | Dependency edit | 90, 85, 84, 92, 90, 92 | 88, 89, 88, 85, 91, 90 | 90 | 88.5 | 1.02× |
 
-Direct List startup increased by 17 ms. Status change on the small board increased by 15.5 ms and the 1,500-task board took 6.5 ms longer. Frame polling and machine load make small changes difficult to interpret. Five local clients sharing one account completed 557 baseline and 521 updated board reads without errors over two eight-second runs per build. Approximate p95 went from 72 and 77 ms to 87 and 97 ms. The measurements do not show an improvement in sustained board reads.
+Opening List directly took 17 ms longer. Changing status on the small board took 15.5 ms longer and the 1,500-task board took 6.5 ms longer. Frame polling and machine load make small changes difficult to interpret.
+
+Five local clients sharing one account completed 557 baseline and 521 updated board reads without errors over two eight-second runs per build. Approximate p95 went from 72 and 77 ms to 87 and 97 ms. The measurements do not show an improvement in sustained board reads.
 
 ## What changed
 

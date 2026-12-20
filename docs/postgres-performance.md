@@ -6,11 +6,11 @@ See the [19 December follow-up](regression-performance.md) for bulk archive, hom
 
 18 December 2026 · Baseline `df07b2e` · [Benchmark script](../tools/benchmark.py)
 
-Across 15 direct visits at 1,500 tasks, the sum of the six-trial medians fell from 3,775.5 ms to 1,516.5 ms (2.49×). This gives each route equal weight. It does not estimate the duration of a typical session. The largest improvement in a single interaction was a 1,498-link dependency edit, from 1,141 to 92 ms. The app did not reach 100×.
+Across 15 direct visits at 1,500 tasks, the sum of the six-trial medians fell from 3,775.5 ms to 1,516.5 ms (2.49×). The sum gives every route equal weight, so it cannot predict a typical session length. The largest improvement in a single interaction was a 1,498-link dependency edit, from 1,141 to 92 ms. The app did not reach 100×.
 
 ## Browser results
 
-Each cell in the four run columns lists three timings in milliseconds. Both passes used production builds and the same test script. Pass 1 ran the original build first. Pass 2 ran the optimized build first. Medians pool all six samples per build. Ratios below 1 indicate a slowdown.
+Each cell in the four run columns lists three timings in milliseconds. Both passes used production builds and the same test script. We started with the original build in pass 1 and the optimized build in pass 2. Medians pool all six samples per build. Ratios below 1 indicate a slowdown.
 
 | Route or action | Original 1 | Original 2 | New 1 | New 2 | Original median | New median | Speedup |
 |---|---|---|---|---|---:|---:|---:|
@@ -61,7 +61,7 @@ Each value below is the median of seven warm reads including JSON decoding, in m
 | snapshot 1500 | 122 | 79.6 | 110.7 | 92.1 |
 | scoped 1500 | 17.9 | 11.9 | 18.1 | 13.5 |
 
-The 300-task scoped API read was slower in both passes. Lower query counts did not consistently improve wall time. Five Locust clients sharing one account read the board for eight seconds per run after the dependency fixture changed the stage distribution. All requests succeeded.
+The 300-task scoped API read was slower in both passes. Even with fewer queries, the request could take longer. Five Locust clients sharing one account read the board for eight seconds per run after the dependency fixture changed the stage distribution. All requests succeeded.
 
 | Run | Requests | Requests/s | Approximate p95 ms |
 |---|---:|---:|---:|
