@@ -504,6 +504,38 @@ body:has(.shade) {
 .app article[data-view="AI assistant"] textarea {
   min-height: 160px;
 }
+.app .assistantAnswer {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.app .assistantAnswer p {
+  white-space: pre-wrap;
+}
+.app .assistantAnswer :is(h1, h2, h3, h4) {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 1em 0 0.5em;
+}
+.app .assistantAnswer :is(ul, ol) {
+  list-style: revert;
+  padding-inline-start: 1.5em;
+}
+.app .assistantAnswer table {
+  width: 100%;
+  margin-block: 1em;
+  overflow-wrap: normal;
+}
+.app .assistantAnswer :is(th, td) {
+  padding: 0.5em;
+  border-bottom: 1px solid currentColor;
+  text-align: left;
+}
+.app .assistantAnswer th {
+  background: var(--mist);
+}
 .app .settingPanel {
   padding-top: 8px;
 }

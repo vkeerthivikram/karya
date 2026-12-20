@@ -110,12 +110,24 @@ def generate(s, c, u, p, mode, question, selected=0):
     ):
         raise HTTPException(429, "AI quota reached")
     tasks, workload, members, total = [], {}, [], 0
+    open_dependencies = set()
     if p:
         visible = s.query(Task).filter_by(project=p, archived="")
         order = context_order(mode, question, selected)
         tasks = visible.order_by(*order).limit(250).all()
         if selected and (not tasks or tasks[0].id != selected):
             raise HTTPException(404, "Task unavailable")
+        # A prerequisite can be outside the 250 ranked results.
+        dependencies = {
+            t.details["blocked"] for t in tasks
+            if t.status != "Done" and t.details.get("blocked")
+        }
+        if dependencies:
+            open_dependencies = {
+                tid for (tid,) in visible.with_entities(Task.id).filter(
+                    Task.id.in_(dependencies), Task.status != "Done"
+                )
+            }
         for owner, count, unfinished in visible.with_entities(
             Task.owner, func.count(), func.count().filter(Task.status != "Done")
         ).group_by(Task.owner):
@@ -152,7 +164,11 @@ def generate(s, c, u, p, mode, question, selected=0):
                     member=t.owner,
                     priority=t.priority,
                     labels=t.details.get("labels"),
-                    blocked=t.details.get("blocked"),
+                    blocked=(
+                        t.details["blocked"]
+                        if t.status != "Done" and t.details.get("blocked") in open_dependencies
+                        else None
+                    ),
                 )
                 for t in tasks
             ],

@@ -69,6 +69,7 @@ import {
 } from "lucide-react";
 import { LocalLogin } from "./LocalLogin";
 
+const AssistantAnswer = React.lazy(() => import("./AssistantAnswer"));
 const CloudLogin = React.lazy(() =>
   import("./login").then(({ Login }) => ({ default: Login })),
 );
@@ -2779,7 +2780,13 @@ function App({ initial }) {
                 <button className="primary" disabled={busy}>
                   Generate
                 </button>
-                <p className="whitespace-pre-wrap">{answer}</p>
+                {answer && (
+                  <div className="assistantAnswer">
+                    <React.Suspense fallback={<p>Formatting answer…</p>}>
+                      <AssistantAnswer answer={answer} />
+                    </React.Suspense>
+                  </div>
+                )}
                 {answer && mode === "Plan" && !canApplyPlan && (
                   <small>
                     Only the task creator or project manager can add these

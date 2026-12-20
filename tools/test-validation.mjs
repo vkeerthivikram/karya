@@ -1,5 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import AssistantAnswer from "../src/AssistantAnswer.ts";
+
+test("Astra renders summaries without activating provider HTML or links", () => {
+  const html = renderToStaticMarkup(AssistantAnswer({
+    answer: [
+      "## Task Summary", "", "**Completed:** 3", "",
+      "| Task ID | Status |", "|---|---|", "| #2 | Done |", "",
+      "- [Review](https://example.org)", "",
+      "<script>alert(1)</script>", "![external](https://example.org/image)",
+    ].join("\n"),
+  }));
+  assert.match(html, /<h2>Task Summary<\/h2>/);
+  assert.match(html, /<strong>Completed:<\/strong>/);
+  assert.match(html, /<td>#2<\/td>/);
+  assert.match(html, /<li>Review<\/li>/);
+  assert.doesNotMatch(html, /<script|<img|<a |example\.org/);
+});
 import { validate } from "../src/validate.ts";
 import {
   catalogFilter,
