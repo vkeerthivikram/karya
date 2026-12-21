@@ -72,6 +72,7 @@ class Task(Base):
     details = C(JSON().with_variant(JSONB(), "postgresql"), default=dict)
     archived = C(S, default="", index=True)
     rank = C(I, default=0)
+    deadline_revision = C(I, default=1, nullable=False, server_default="1")
     manual = C(I, default=0)
     wake = C(I)
     warned = C(Boolean, default=False)
@@ -96,6 +97,7 @@ class Event(Base):
 class Config(Base):
     __tablename__ = "config"
     id = C(I, primary_key=True)
+    heartbeat = C(I)
     before = C(I, default=1440)
     repeat = C(I, default=1440)
     escalate = C(I, default=4320)
@@ -157,3 +159,28 @@ class MailJob(Base):
     attempts = C(I, default=0, nullable=False)
     available = C(I, index=True)
     lease = C(S)
+
+    revision = C(I)
+    stage = C(S, default="Pending", nullable=False, server_default="Pending")
+    reason = C(S, default="")
+    updated = C(I, default=now)
+    failures = C(I, default=0, server_default="0", nullable=False)
+
+
+class Completion(Base):
+    __tablename__ = "completions"
+    id = C(I, primary_key=True)
+    task = ref("tasks", nullable=False, index=True)
+    owner = ref("users", nullable=False)
+    actor = ref("users")
+    at = C(I, default=now, index=True, nullable=False)
+
+
+class MailAttempt(Base):
+    __tablename__ = "mail_attempts"
+    id = C(I, primary_key=True)
+    token = C(S, ForeignKey("mail_jobs.token"), index=True)
+    at = C(I, default=now, nullable=False)
+    stage = C(S, nullable=False)
+    reason = C(S, default="")
+    actor = ref("users")

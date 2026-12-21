@@ -1,3 +1,4 @@
+import { weekday } from "./dates";
 import { Link } from "react-router-dom";
 import {
   CalendarDays,
@@ -15,11 +16,13 @@ import { workflowStages, people } from "./forms";
 import { pathFor } from "./routes";
 import type { Task } from "./client";
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-});
-const dueDate = (task: Task) => dateFormat.format(task.due * 1000);
+let dateFormat: Intl.DateTimeFormat;
+
+const dueDate = (task: Task) =>
+  (dateFormat ??= new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+  })).format(task.due * 1000);
 const byDate = (a: Task, b: Task) =>
   a.due - b.due || a.rank - b.rank || a.id - b.id;
 function week(offset: number) {
@@ -29,7 +32,7 @@ function week(offset: number) {
     d.setDate(d.getDate() + i + offset);
     return {
       key: d.toDateString(),
-      label: d.toLocaleDateString("en-GB", { weekday: "short" }),
+      label: weekday(d),
     };
   });
 }
@@ -71,9 +74,8 @@ export function TeamDashboard({
   const days = week(-6).map((d) => ({ ...d, count: 0 }));
   for (const e of s.events) {
     if (e.action !== "status Done") continue;
-    const day = days.find(
-      (d) => d.key === new Date(e.at * 1000).toDateString(),
-    );
+    const key = new Date(e.at * 1000).toDateString();
+    const day = days.find((d) => d.key === key);
     if (day) day.count++;
   }
   const peak = Math.max(1, ...days.map((d) => d.count));
@@ -197,7 +199,10 @@ export function TeamDashboard({
         )}
         {attention.map((t) => {
           const manage = projects.some(
-            (p) => p.id === t.project && p.manager === s.me.id,
+            (p) =>
+              p.id === t.project &&
+              p.manager === s.me.id &&
+              (!p.details.independent || t.creator === s.me.id),
           );
           const active = new Set(
             s.members

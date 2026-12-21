@@ -58,6 +58,20 @@ export function ProjectEdit({ project: p, act, local }) {
             />
           </label>
           <label>
+            Workflow
+            <select name="independent" defaultValue={String(!!d.independent)}>
+              <option value="false">Team review · recurring reminders</option>
+              <option value="true">
+                Independent tasks · one overdue email
+              </option>
+            </select>
+            <small>
+              Independent tasks close separately. Creators manage their own
+              work. Only creators and assignees see each item. Switching cancels
+              queued reminders.
+            </small>
+          </label>
+          <label>
             Additional stages
             <input
               name="workflow"

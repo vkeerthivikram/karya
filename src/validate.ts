@@ -21,6 +21,31 @@ function tasks(rows: unknown) {
   return Array.isArray(rows) && rows.every(task);
 }
 
+function reminderPage(x: unknown) {
+  if (!object(x) || typeof x.zone !== "string" || typeof x.more !== "boolean")
+    return false;
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: x.zone });
+  } catch {
+    return false;
+  }
+  return (
+    Array.isArray(x.rows) &&
+    x.rows.length <= 25 &&
+    x.rows.every(
+      (row) =>
+        object(row) &&
+        typeof row.kind === "string" &&
+        typeof row.stage === "string" &&
+        (row.reason === null || typeof row.reason === "string") &&
+        (row.at === null || number(row.at)) &&
+        typeof row.attempts === "number" &&
+        number(row.attempts) &&
+        row.attempts >= 0,
+    )
+  );
+}
+
 function taskContext(rows: unknown) {
   return (
     rows === undefined ||
@@ -282,6 +307,8 @@ export function validate(path: string, x: unknown) {
       tasks(x.tasks) &&
       taskContext(x.context) &&
       (x.children === undefined || childCounts(x.children));
+  else if (/^tasks\/\d+\/reminders(?:\?page=\d+)?$/.test(path))
+    valid = reminderPage(x);
   else if (path.startsWith("tasks/")) valid = task(x);
   else if (path.startsWith("do/")) {
     if (!object(x) || (!("id" in x) && !number(x.count) && x.ok !== true))

@@ -4,6 +4,27 @@
 
 "A release review is late. Can the right person finish it, and what happens if that person leaves the project?" Keep the same project and names throughout. Let the audience predict what will happen before you change roles.
 
+## Defence presentation
+
+From a Linux checkout with the [local dependencies](../README.md#try-it-locally), Docker Compose and Chromium installed, use a **fresh** disposable stack. This uses port 8177, so leave the persistent workstation stopped. Ports 55571, 11071 and 18071 must also be free. The demo uses Linux host networking for the loopback-only workstation and worker. It keeps its database in temporary storage. No personal accounts or external mail are required.
+
+```sh
+npm run build
+.venv/bin/playwright install chromium
+tools/demo.sh up
+KARYA_REHEARSE=1 .venv/bin/python -m tools.brief_smoke
+```
+
+The launcher opens separate authenticated browser sessions without displaying passwords or authenticator seeds. Leave the terminal open during the demo. Select each session from the window switcher.
+
+1. **Asha, two minutes.** Open Work I manage. Check Completed, then the current weekly bar. Open In progress and show the two child records. Open the parent from the board and compare deadlines and assignees.
+2. **Ravi, two minutes.** Open My work, select In progress and finish Prepare the presentation. Return to the dashboard and open the new completion. Reopen and finish again to show one task in the weekly history. The parent remains open.
+3. **Noor, one minute.** Open the overdue research task and expand Reminder history. Compare the recipient and task link with the captured message in [Mailpit](http://127.0.0.1:18071).
+4. **Jess, one minute.** Open Delivery desk, inspect Sent and its history, check the worker and open a zero count. No task membership was needed.
+5. **Release evidence, one minute.** Show the [diagrams](diagrams/brief.md) and [test plan](test-plan.md). The [earlier hosted run](https://github.com/vkeerthivikram/karya/actions/runs/50649008167) deployed 159ff5d. The independent workflow has been verified locally. Do not present that earlier run as evidence for these changes.
+
+Press Enter to close the rehearsal. Run `tools/demo.sh down` to stop only the disposable stack. Restart it for a fresh scenario. For automated evidence run `.venv/bin/python -m tools.brief_smoke` on a fresh stack without KARYA_REHEARSE. It performs a real status change and writes synthetic screenshots under `.local/brief`. Repeating a login may wait for the next authenticator interval. The test expects one new message, so reset the fixture between runs.
+
 ## Rehearse with sample data
 
 After installing the [README dependencies](../README.md#try-it-locally), run this from the repository root in a graphical desktop terminal. Allow two minutes for the walkthrough once Chromium is installed.

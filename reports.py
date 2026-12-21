@@ -134,6 +134,9 @@ def _overview(postgres, selected=False):
     blockers = select(Task.id).where(
         *_VISIBLE, work.HAS_BLOCKER, work.BLOCKED.in_(select(p.id))
     )
+    # The risk list, waiting count and personal window share the same ids.
+    if postgres:
+        blockers = select(blockers.cte("blocked_tasks").c.id)
     risks = select(p.id, p.rank).where((p.due < _AT + 86400) | p.id.in_(blockers)).cte()
     risk_ids = select(risks.c.id).order_by(risks.c.rank, risks.c.id).limit(8).cte()
     mine = p.owner == bindparam("uid")

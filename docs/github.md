@@ -38,9 +38,19 @@ This workflow accepts only vkeerthivikram/karya and GitHub account 61373970. A f
 
 6. Run **deploy** on the same main commit and approve the production job. It migrates the database, updates Cloud Run with the built image digest, deploys Firebase Hosting, and checks public configuration and anonymous denial. Verify HTTPS, MFA, assignment and delivery as described in [deployment checks](deploy.md#5-verify-business-flows). Use `./karya verify` once custom DNS and TLS are ready.
 
+## Security checks
+
+[Security](../.github/workflows/security.yml) runs on pull requests, pushes to main and Mondays at 03:17 UTC. It has read-only repository access and no production environment. [Dependabot](../.github/dependabot.yml) proposes weekly updates for npm, Python, GitHub Actions, Docker and Terraform. Review and merge updates separately.
+
+Every manual Karya run starts the same security checks alongside the tests. Both must pass before **prepare** or **deploy** can enter production. The production job scans its freshly built image again before Google authentication and pushes that same image.
+
+- npm audits all three lockfiles including development dependencies. Trivy checks Terraform under both infrastructure roots and the image's OS and Python packages. High and critical findings block release, including those without a fix. Review lower severities in the job logs.
+- pip-audit checks the local requirements including the production pins. Any known Python advisory fails the check. Gitleaks checks the history reachable from the checked-out commit with redaction enabled.
+- If a check fails, review the affected package or configuration, update it and rerun **verify** on the corrected main commit. For a leaked credential, revoke or rotate it first. Historical matches remain detectable after deletion from the working tree.
+
 ## Subsequent releases
 
-- Choose **verify** to run tests without cloud credentials. Pushes and pull requests do not start jobs. GitHub's manual dispatch requires write access. Both jobs check the original actor, the person triggering a rerun, the upstream repository and main. Google also checks the signed token's repository, owner, actor, workflow, environment, event and ref. Review any permission or workflow changes before approval.
+- Choose **verify** to run tests without cloud credentials. GitHub's manual dispatch requires write access. The manual jobs check the original actor, the person triggering a rerun, the upstream repository and main. Google also checks the signed token's repository, owner, actor, workflow, environment, event and ref. Review any permission or workflow changes before approval.
 - Choose **deploy** for each release. Use backward-compatible migrations. To roll back code, revert on main and deploy the reviewed revert. Database migrations require a separate recovery plan. When reapplying Terraform, use the current deployed digest to avoid reverting the API accidentally.
 - To rotate mail credentials, replace RESEND_KEY in production, select **rotate_mail** during deploy, verify delivery and revoke the old key. Cloud Run resolves the Secret Manager references when instances start. The migration URL stays out of Cloud Run. The API uses a generated restricted Neon role. If that role already exists, provisioning preserves it and expects the matching karya-db secret.
 - Configure AI from admin settings after MFA. The API writes keys to Secret Manager and stores a version reference. The public Firebase web configuration is part of sign-in. Never place provider keys in browser code, Docker build arguments, Terraform variables or GitHub artifacts.

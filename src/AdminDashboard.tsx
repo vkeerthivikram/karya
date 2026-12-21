@@ -10,7 +10,6 @@ import {
   Users,
 } from "lucide-react";
 import { panels } from "./routes";
-import "./adminHome.css";
 
 const categories = [
   ["admin", "Admins", "#7338ac"],

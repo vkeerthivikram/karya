@@ -181,7 +181,7 @@ export default function WorkspaceSettings({
     <div className="row" key={u.id}>
       {avatar(u.id)}
       <strong>{u.email}</strong>
-      {u.role !== "admin" ? (
+      {u.id !== me.id ? (
         <select
           value={u.role}
           aria-label={"Role for " + u.name}
@@ -197,6 +197,11 @@ export default function WorkspaceSettings({
               )
             )
               return;
+            if (
+              (role === "admin" || u.role === "admin") &&
+              !confirm("Change administrator access for " + u.name + "?")
+            )
+              return;
             act("role", {
               user: u.id,
               role,
@@ -206,6 +211,9 @@ export default function WorkspaceSettings({
         >
           {u.role === "pending" && <option>pending</option>}
           {opts(["member", "manager", "suspended"])}
+          {["member", "manager", "admin"].includes(u.role) && (
+            <option value="admin">admin</option>
+          )}
         </select>
       ) : (
         u.role

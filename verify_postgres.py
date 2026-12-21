@@ -1048,3 +1048,105 @@ with (
         else:
             raise AssertionError("Event guard missing")
     print("PostgreSQL append-only guard and smoke passed. External services mocked.")
+
+    # Reuse the same cookie and pooled connections across privacy changes.
+    viewer = request("perfreader")["me"]["id"]
+    request("root", "role", user=viewer, role="member")
+    with Session.begin() as s:
+        sample = Project(name="Visibility switch", manager=mgr)
+        s.add(sample)
+        s.flush()
+        s.add_all(Member(project=sample.id, user=i, active=True) for i in (mgr, viewer))
+        s.flush()
+        hidden = Task(
+            project=sample.id,
+            title="Hidden sentinel",
+            owner=mgr,
+            creator=mgr,
+            due=now() + 3600,
+        )
+        own = Task(
+            project=sample.id,
+            title="Assigned sentinel",
+            owner=viewer,
+            creator=mgr,
+            due=now() + 3600,
+        )
+        s.add_all([hidden, own])
+        s.flush()
+        project_id, hidden_id = sample.id, hidden.id
+
+    viewer_client = clients["perfreader"]
+    for private in (False, True, False):
+        with Session.begin() as s:
+            s.get(Project, project_id).details = {"independent": private}
+        for view in (
+            "full",
+            f"board:{project_id}",
+            f"task:{hidden_id}",
+            f"context:{project_id}",
+        ):
+            response = viewer_client.get("/api/state", headers={"X-Karya-View": view})
+            response.raise_for_status()
+            assert ("Hidden sentinel" in response.text) == (not private), view
+            if view == "full" or view.startswith("context:"):
+                assert "Assigned sentinel" in response.text
+        continuation = viewer_client.get(
+            "/api/tasks",
+            params={"after": hidden_id - 1, "project": project_id, "context": True},
+        ).raise_for_status()
+        assert ("Hidden sentinel" in continuation.text) == (not private)
+        assert "Assigned sentinel" in continuation.text
+        detail = viewer_client.get(f"/api/tasks/{hidden_id}")
+        assert detail.status_code == (404 if private else 200)
+    print("Shared and private snapshot visibility passed")
+
+    # Renewal ends the original transaction. A privacy change committed during
+    # the identity check must apply to reads in the replacement transaction.
+    from models import WebSession
+
+    with Session.begin() as s:
+        s.query(WebSession).filter_by(user_id=viewer).update({"expires": now() + 60})
+    get_account = auth.get_user
+
+    def change_privacy(uid):
+        with Session.begin() as s:
+            s.get(Project, project_id).details = {"independent": True}
+        return get_account(uid)
+
+    with patch.object(auth, "get_user", change_privacy):
+        renewed = viewer_client.get("/api/state")
+        renewed.raise_for_status()
+        assert "set-cookie" in renewed.headers
+        assert "Hidden sentinel" not in renewed.text
+        assert "Assigned sentinel" in renewed.text
+
+    # The same prepared board query must bind the current reader every time.
+    other = request("perforigin")["me"]["id"]
+    request("root", "role", user=other, role="member")
+    with Session.begin() as s:
+        s.add(Member(project=project_id, user=other, active=True))
+        s.get(Task, hidden_id).owner = other
+    for actor, expected in (
+        ("perfreader", False),
+        ("perforigin", True),
+        ("perfreader", False),
+    ):
+        response = clients[actor].get(
+            "/api/state", headers={"X-Karya-View": f"board:{project_id}"}
+        )
+        response.raise_for_status()
+        assert ("Hidden sentinel" in response.text) == expected
+        assert ("Assigned sentinel" in response.text) != expected
+    print("Renewal race and alternating private readers passed")
+
+    # A hidden update should neither expose activity nor force a refresh.
+    before_hidden = request("perfreader")["revision"]
+    with Session.begin() as s:
+        s.add(Event(actor=mgr, project=project_id, task=hidden_id, action="edit"))
+    assert request("perfreader")["revision"] == before_hidden
+    for actor in ("perfreader", "perforigin"):
+        current = request(actor)["revision"]
+        poll = clients[actor].get("/api/version").raise_for_status().json()
+        assert poll["revision"] == current, (actor, current, poll["revision"])
+    print("Private task activity and poll revisions agree")

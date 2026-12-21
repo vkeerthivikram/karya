@@ -108,7 +108,7 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 resource "google_cloud_scheduler_job" "recover" {
   name     = "karya-recover"
   region   = local.region
-  schedule = "17 * * * *"
+  schedule = "* * * * *"
   http_target {
     uri         = "${local.url}/internal/tick"
     http_method = "POST"

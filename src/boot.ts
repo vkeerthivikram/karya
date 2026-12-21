@@ -7,17 +7,19 @@ import "./interior.css";
 import "./rose.css";
 import "./character.css";
 import "./home.css";
+import "./insights.css";
+import "./adminHome.css";
 
 // Signed-in visits get the public client configuration with the first
 // workspace read. Keep the separate read for sign-in and older API servers.
 declare global {
   interface Window {
-    karyaList?: { scope: string; response: Promise<Response> };
+    karyaInitial?: { scope: string; response: Promise<Response> };
   }
 }
 const scope = scopeFor(location);
-const early = window.karyaList;
-delete window.karyaList;
+const early = window.karyaInitial;
+delete window.karyaInitial;
 const getConfig = () => fetch("/api/config").then((r) => r.json());
 const signingIn = ["/login", "/register"].includes(location.pathname);
 const initial = async () => {

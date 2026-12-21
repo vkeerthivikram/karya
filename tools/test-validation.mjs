@@ -348,3 +348,15 @@ test("At risk shows blocked work, excludes the prerequisite and uses a strict 24
   assert.deepEqual(metricRows(tasks,"mine",2,0).map(t=>t.id),[1,2,5]);
   assert.deepEqual(metricRows(tasks,"done",2,0).map(t=>t.id),[4]);
 });
+
+test("reminder history validates independently of task details", () => {
+  const path = "tasks/1500/reminders?page=0";
+  const page = { zone: "Asia/Kolkata", more: false, rows: [] };
+  const row = { kind: "due", stage: "Pending", reason: null, at: null, attempts: 0 };
+  validate(path, page);
+  validate(path, { ...page, rows: [row, { ...row, at: 1797800000 }] });
+  assert.throws(() => validate("tasks/1500", page));
+  assert.throws(() => validate(path, { ...page, zone: "invalid-zone" }));
+  assert.throws(() => validate(path, { ...page, rows: [{ ...row, attempts: -1 }] }));
+  assert.throws(() => validate(path, { ...page, rows: [null] }));
+});

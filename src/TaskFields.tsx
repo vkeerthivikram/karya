@@ -44,18 +44,15 @@ export function TaskContext({
   disabled: boolean;
   choose: (value: number) => void;
 }) {
-  const rows = useMemo<Titles>(
-    () =>
-      tasks
-        .filter(
-          (t) =>
-            t.project === project &&
-            !t.archived &&
-            (!plan || (!t.parent && t.status !== "Done")),
-        )
-        .map((t) => [t.id, t.rank, t.title]),
-    [tasks, project, plan],
-  );
+  const rows = useMemo<Titles>(() => {
+    const titles: Titles = [];
+    for (const t of tasks) {
+      if (t.project !== project || t.archived) continue;
+      if (plan && (t.parent || t.status === "Done")) continue;
+      titles.push([t.id, t.rank, t.title]);
+    }
+    return titles;
+  }, [tasks, project, plan]);
   const ref = useTitles(rows, 0, true);
   useLayoutEffect(() => {
     const select = ref.current;

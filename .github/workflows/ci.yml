@@ -18,6 +18,15 @@ concurrency:
   group: karya-production
   cancel-in-progress: false
 jobs:
+  security:
+    if: >-
+      github.repository_id == '1501934974' &&
+      github.repository_owner_id == '61373970' &&
+      github.actor_id == '61373970' &&
+      github.triggering_actor == 'vkeerthivikram' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/security.yml
   test:
     if: >-
       github.repository_id == '1501934974' &&
@@ -26,45 +35,7 @@ jobs:
       github.triggering_actor == 'vkeerthivikram' &&
       github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch'
-    timeout-minutes: 20
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: ci-only
-        ports: ['5432:5432']
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.14'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-      - run: npm ci && npm run build && npm audit --omit=dev --audit-level=high
-      - run: node tools/test-validation.mjs
-      - run: npm ci --prefix tools/firebase --ignore-scripts && npm audit --prefix tools/firebase --audit-level=high
-      - run: pip install -r requirements.txt pytest && python -m pytest
-      - run: npm ci --prefix tools/contracts && python tools/generate_contracts.py && git diff --exit-code -- src/api.generated.ts
-      - run: alembic upgrade head && python verify_postgres.py
-        env:
-          DATABASE_URL: postgresql+psycopg://postgres:ci-only@localhost/postgres
-      - run: pip install pip-audit && pip-audit -r requirements.txt
-      - run: docker build -t karya .
-      - run: docker run --rm --network none -e DATABASE_URL=sqlite:// karya python -B -c 'import main; assert main.app.openapi()["paths"]'
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
-        with:
-          terraform_version: '1.12.2'
-          terraform_wrapper: false
-      - run: |
-          for dir in infra infra/bootstrap; do
-            terraform -chdir="$dir" init -backend=false
-            terraform -chdir="$dir" validate
-            terraform -chdir="$dir" test
-          done
+    uses: ./.github/workflows/acceptance.yml
   deploy:
     if: >-
       github.repository_id == '1501934974' &&
@@ -74,7 +45,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' &&
       (inputs.mode == 'prepare' || inputs.mode == 'deploy')
-    needs: test
+    needs: [security, test]
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -103,6 +74,8 @@ jobs:
           npm ci --prefix tools/firebase --ignore-scripts
           pip install -r requirements.txt
           docker build -t karya:release .
+      - name: Scan the release image before cloud authentication
+        run: bash .github/scripts/scan.sh image karya:release
       - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
@@ -143,6 +116,7 @@ jobs:
           "$cli" target:apply hosting workspace "$PROJECT-web" --project "$PROJECT" --non-interactive
           "$cli" deploy --only hosting:workspace --project "$PROJECT" --non-interactive
           host="https://$PROJECT-web.web.app"
+          curl -fsS --retry 3 "$host/api/ready" | python -c 'import json,sys; assert json.load(sys.stdin)["ready"]'
           curl -fsS --retry 3 "$host/api/config" | python -c 'import json,sys,os; c=json.load(sys.stdin); assert c["projectId"]==os.environ["PROJECT"] and c["apiKey"] and not c.get("workstation")'
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'X-Karya: 1' "$host/api/state")" = 401
           echo "Verified $host" >> "$GITHUB_STEP_SUMMARY"

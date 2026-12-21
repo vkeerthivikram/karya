@@ -470,8 +470,14 @@ _CONTEXT = (
 
 
 def context_page(s, pid, uid, after=0):
+    # Read scalar columns directly on the same connection. The visibility
+    # listener still scopes the query, including every continuation page.
+    s.flush()
     rows = [
-        tuple(r) for r in s.execute(_CONTEXT, {"pid": pid, "uid": uid, "after": after})
+        tuple(r)
+        for r in s.connection().execute(
+            _CONTEXT, {"pid": pid, "uid": uid, "after": after}
+        )
     ]
     return {
         "tasks": [],

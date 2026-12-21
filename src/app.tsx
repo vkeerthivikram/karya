@@ -1,3 +1,4 @@
+import { WorkTabs, Insights as WorkReport, ReminderHistory } from "./Insights";
 import { AdminDashboard } from "./AdminDashboard";
 import { TeamDashboard, PersonalDashboard } from "./RoleDashboard";
 import { DashboardDetail } from "./DashboardDetail";
@@ -92,25 +93,7 @@ import {
   ViewKicker,
   ViewNote,
 } from "./Character";
-function formatter(
-  locale: string | undefined,
-  options: Intl.DateTimeFormatOptions,
-) {
-  let format: Intl.DateTimeFormat;
-  return (value: Date | number) =>
-    (format ??= new Intl.DateTimeFormat(locale, options)).format(value);
-}
-const dateFormat = formatter("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-const weekday = formatter("en-GB", { weekday: "short" });
-const deadlineTime = formatter(undefined, {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-const date = (n: number) => dateFormat(n * 1000);
+import { date, weekday, deadlineTime } from "./dates";
 const dayKey = (n: number) => new Date(n * 1000).toDateString();
 const countLabel = (n: number, name: string) =>
   n + " " + name + (n === 1 ? "" : "s");
@@ -838,7 +821,8 @@ function App({ initial }) {
       E(e.message);
     }
   }
-  const metric = page === "Dashboard" ? metricFor(params) : null;
+  const reportView = page === "Dashboard" && !!params.get("scope");
+  const metric = page === "Dashboard" && !reportView ? metricFor(params) : null;
   const q = params.get("q") || "",
     owner = params.get("owner") || "",
     pr = params.get("priority") || "",
@@ -1354,6 +1338,7 @@ function App({ initial }) {
   let project = s.projects.find((x) => x.id === pid);
   let id = project?.id || 0;
   const manager = project?.manager === me.id;
+  const managesTasks = manager && !project?.details.independent;
   const custom = project?.details?.stages || [];
   const workflow = workflowStages(custom);
   const closedProjects = new Set(
@@ -1460,7 +1445,7 @@ function App({ initial }) {
       if (t.status !== "Done")
         assigned.set(t.owner, (assigned.get(t.owner) ?? 0) + 1);
   const canEditContext =
-    selectedContext && (manager || selectedContext.creator === me.id);
+    selectedContext && (managesTasks || selectedContext.creator === me.id);
   const canApplyPlan =
     !contextTask ||
     (canEditContext &&
@@ -1556,7 +1541,7 @@ function App({ initial }) {
         childTasks={children.get(t.id)}
         childTotal={s.children?.[t.id]}
         wasMoved={moved === t.id}
-        canMove={manager || t.creator === me.id || t.owner === me.id}
+        canMove={managesTasks || t.creator === me.id || t.owner === me.id}
         saving={saving}
         dragging={dragging}
         finishDrag={finishDrag}
@@ -1721,7 +1706,11 @@ function App({ initial }) {
         ? modal
         : null,
     p = t && s.projects.find((x) => x.id === t.project),
-    edit = t && (!t.id || t.creator === me.id || p?.manager === me.id),
+    edit =
+      t &&
+      (!t.id ||
+        t.creator === me.id ||
+        (p?.manager === me.id && !p?.details.independent)),
     ref = t && { project: t.project, id: t.id, version: t.version };
   const family = t?.id
     ? t.related
@@ -1970,7 +1959,15 @@ function App({ initial }) {
         </header>
         <article data-view={page} key={page + ":" + pid + ":" + (panel || "")}>
           <React.Suspense fallback={<p role="status">Opening view…</p>}>
-            {dashboard && metric ? (
+            {page === "Dashboard" && !metric && (
+              <WorkTabs admin={admin} params={params} />
+            )}
+            {reportView ? (
+              <WorkReport
+                key={params.toString()}
+                {...{ s, api, user, params }}
+              />
+            ) : dashboard && metric ? (
               <DashboardDetail
                 {...{
                   metric,
@@ -2308,6 +2305,7 @@ function App({ initial }) {
               </p>
             )}
             {!metric &&
+              !reportView &&
               !startScreen &&
               (project || personal) &&
               ![
@@ -2434,7 +2432,7 @@ function App({ initial }) {
                       <span className="archiveState">
                         {x.archived === "trash" ? "Trash" : "Archived"}
                       </span>
-                      {(manager || x.creator === me.id) && (
+                      {(managesTasks || x.creator === me.id) && (
                         <button onClick={() => act("restore", pick(x))}>
                           Restore
                         </button>
@@ -2532,6 +2530,9 @@ function App({ initial }) {
                       <LaneCards
                         items={ts}
                         card={card}
+                        // A direct drawer covers the board. Keep its viewport
+                        // mounted and restore the scroll buffer when it closes.
+                        overscan={task && s.scope?.startsWith("task:") ? 0 : 3}
                         more={laneCounts?.[x]?.next ? () => more(x) : null}
                       />
                       {!ts.length && (
@@ -2624,6 +2625,7 @@ function App({ initial }) {
                 </>
               ))}
             {!metric &&
+              !reportView &&
               loadingList &&
               !startScreen &&
               ["Calendar", "All dates", "Analytics", "Dashboard"].includes(
@@ -2637,6 +2639,7 @@ function App({ initial }) {
               ["Calendar", "All dates"].includes(page) &&
               calendar()}
             {!metric &&
+              !reportView &&
               !loadingList &&
               !startScreen &&
               (page === "Analytics" || (dashboard && me.role !== "member")) && (
@@ -2934,6 +2937,17 @@ function App({ initial }) {
                 Project name
                 <input name="title" autoFocus required maxLength={180} />
               </label>
+              <label>
+                Workflow
+                <select name="independent" defaultValue="false">
+                  <option value="false">
+                    Team review · recurring reminders
+                  </option>
+                  <option value="true">
+                    Independent tasks · one overdue email
+                  </option>
+                </select>
+              </label>
               <button disabled={busy} className="primary">
                 Create project
               </button>
@@ -3012,7 +3026,7 @@ function App({ initial }) {
                   family.length > 0 &&
                   !syncError &&
                   !busy &&
-                  t.status !== "Done" && (
+                  (p.details.independent || t.status !== "Done") && (
                     <div className="reviewSlip">
                       <Plane />
                       <div>
@@ -3021,12 +3035,14 @@ function App({ initial }) {
                           {family.length === 1 ? "subtask" : "subtasks"} done
                         </strong>
                         <small>
-                          {openChildren
-                            ? "Finish or detach open subtasks before closing."
-                            : t.owner === me.id
-                              ? "Ready for your review. Set status to Done to close."
-                              : user(t.owner) +
-                                " reviews and closes this task."}
+                          {p.details.independent
+                            ? "Each item closes independently."
+                            : openChildren
+                              ? "Finish or detach open subtasks before closing."
+                              : t.owner === me.id
+                                ? "Ready for your review. Set status to Done to close."
+                                : user(t.owner) +
+                                  " reviews and closes this task."}
                         </small>
                       </div>
                     </div>
@@ -3211,7 +3227,7 @@ function App({ initial }) {
               <>
                 <h3>
                   <GitBranch />
-                  {t.parent ? "Parent task" : "Subtasks"}
+                  {t.parent ? "Parent task · K-" + t.parent : "Subtasks"}
                   {!t.parent && <small>{family.length}</small>}
                 </h3>
                 {family.map((a) => (
@@ -3226,23 +3242,25 @@ function App({ initial }) {
                     <ChevronRight />
                   </button>
                 ))}
-                {edit && !t.parent && t.status !== "Done" && (
-                  <button
-                    onClick={() =>
-                      T({
-                        parent: t.id,
-                        owner: me.id,
-                        project: t.project,
-                        due: t.due,
-                        priority: t.priority,
-                      })
-                    }
-                  >
-                    <Plus /> Add subtask
-                  </button>
-                )}
+                {edit &&
+                  !t.parent &&
+                  (p.details.independent || t.status !== "Done") && (
+                    <button
+                      onClick={() =>
+                        T({
+                          parent: t.id,
+                          owner: me.id,
+                          project: t.project,
+                          due: t.due,
+                          priority: t.priority,
+                        })
+                      }
+                    >
+                      <Plus /> Add subtask
+                    </button>
+                  )}
                 {t.parent &&
-                  (p.manager === me.id ||
+                  ((p.manager === me.id && !p.details.independent) ||
                     family.find((a) => a.id === t.parent)?.creator ===
                       me.id) && (
                     <button onClick={() => act("detach", ref)}>
@@ -3272,25 +3290,38 @@ function App({ initial }) {
                       Next check · {new Date(t.wake * 1000).toLocaleString()}
                     </small>
                   )}
-                  {edit && t.status !== "Done" && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        act("manual", { ...ref, ...values(e) });
-                      }}
-                    >
-                      <textarea
-                        name="body"
-                        defaultValue={
-                          mode === "Draft" && contextTask === t.id ? answer : ""
-                        }
-                        aria-label="Reminder message"
-                        placeholder="Optional message"
-                      />
-                      <button disabled={busy}>Send reminder</button>
-                    </form>
-                  )}
+                  {edit &&
+                    t.status !== "Done" &&
+                    (!p.details.independent || t.due < now()) && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          act("manual", { ...ref, ...values(e) });
+                        }}
+                      >
+                        <textarea
+                          name="body"
+                          defaultValue={
+                            mode === "Draft" && contextTask === t.id
+                              ? answer
+                              : ""
+                          }
+                          aria-label="Reminder message"
+                          placeholder="Optional message"
+                        />
+                        <button disabled={busy}>Send reminder</button>
+                      </form>
+                    )}
                 </details>
+                {(edit || me.id === t.owner) && (
+                  <ReminderHistory
+                    key={t.id}
+                    api={api}
+                    task={t.id}
+                    revision={s.revision}
+                    uid={me.id}
+                  />
+                )}
                 <Discussion
                   key={t.id}
                   {...{ api, t, s, act, user, edit, reference: ref, busy }}

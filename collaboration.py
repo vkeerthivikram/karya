@@ -14,7 +14,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, array
-from models import User, Member, Project, Task, Note, Event, now
+from models import Completion, User, Member, Project, Task, Note, Event, now
 from contracts import TaskView
 
 
@@ -327,16 +327,16 @@ class StatusChecks:
             )
 
 
-def check_status(t, status, u, manager, allowed, checks):
+def check_status(t, status, u, manager, allowed, checks, independent=False):
     require(status in allowed and (manager or t.creator == u.id or t.owner == u.id))
     if status == t.status:
         return False
     if status == "Done":
         conflict(
-            not checks.open_children.get(t.id),
+            independent or not checks.open_children.get(t.id),
             "Finish or detach open subtasks first",
         )
-        if t.id in checks.open_children:
+        if not independent and t.id in checks.open_children:
             require(t.owner == u.id, "Parent assignee must review")
         blocked = t.details.get("blocked")
         if blocked:
@@ -350,7 +350,7 @@ def check_status(t, status, u, manager, allowed, checks):
             step = period * 86400
             next_due = t.due + max(1, (now() - t.due) // step + 1) * step
             checks.follow[t.id] = clone(t, t.creator, next_due)
-    if t.parent:
+    if t.parent and not independent:
         conflict(t.parent not in checks.done, "Reopen parent first")
     if t.status == "Done":
         conflict(t.id not in checks.dependents, "Reopen dependent tasks first")
@@ -362,9 +362,11 @@ def check_status(t, status, u, manager, allowed, checks):
     return True
 
 
-def change_status(s, t, status, u, manager, allowed):
+def change_status(s, t, status, u, manager, allowed, independent=False):
     checks = StatusChecks(s, t.project, [t], status)
-    if check_status(t, status, u, manager, allowed, checks):
+    if check_status(t, status, u, manager, allowed, checks, independent):
+        if status == "Done":
+            s.add(Completion(task=t.id, owner=t.owner, actor=u.id))
         if follow := checks.follow.get(t.id):
             s.add(follow)
             s.flush()
@@ -420,7 +422,10 @@ def check_restore(s, t, restoring=None):
         conflict(
             parent
             and (restoring or (not parent.archived and parent.project == t.project))
-            and parent.status != "Done",
+            and (
+                parent.status != "Done"
+                or s.get(Project, t.project).details.get("independent")
+            ),
             "Restore and reopen the parent first",
         )
     check_dependencies(s, t, t.details.get("blocked"), restoring)
@@ -555,7 +560,8 @@ def bulk(s, u, p, d):
         "Select 1–100 distinct tasks",
         422,
     )
-    manager = p.manager == u.id
+    independent = p.details.get("independent", False)
+    manager = p.manager == u.id and not independent
     if s.bind.dialect.name == "postgresql" and d.action in ("archive", "trash"):
         return bulk_remove(s, u, p.id, d, ids, manager)
     # Take the locks in a stable order, but apply the user's changes in order.
@@ -584,7 +590,9 @@ def bulk(s, u, p, d):
         conflict(t.version == item.version, "Task changed. Refresh first.")
         if d.action == "status":
             conflict(not t.archived, "Restore this task first")
-            if check_status(t, d.status, u, manager, allowed, checks):
+            if check_status(t, d.status, u, manager, allowed, checks, independent):
+                if d.status == "Done":
+                    s.add(Completion(task=t.id, owner=t.owner, actor=u.id))
                 changes.append(t)
         else:
             require(manager or t.creator == u.id)
@@ -664,6 +672,18 @@ def edit_project(s, p, d):
             "Move existing tasks out of removed stages first",
         )
     was_archived = bool(p.details.get("archived"))
+    independent = (
+        p.details.get("independent", False) if d.independent is None else d.independent
+    )
+    switched = independent != p.details.get("independent", False)
+    if switched or (d.archived and not was_archived):
+        from delivery import cancel_jobs
+
+        cancel_jobs(
+            s,
+            select(Task.id).where(Task.project == p.id),
+            "Project archived" if d.archived else "Reminder policy changed",
+        )
     p.name = d.title.strip()
     p.details = dict(
         body=d.body,
@@ -674,11 +694,13 @@ def edit_project(s, p, d):
     )
     # Deadlines and notification schedules belong to the task. Project
     # metadata changes do not require waking every task or starting a scan.
-    if d.archived != was_archived:
+    if independent:
+        p.details["independent"] = True
+    if switched or d.archived != was_archived:
         s.query(Task).filter(
             Task.project == p.id, Task.status != "Done", ACTIVE_TASK
         ).update({"wake": None if d.archived else now()})
-    return was_archived and not d.archived
+    return (switched or was_archived) and not d.archived
 
 
 def notes(s, u, tid):

@@ -6,13 +6,14 @@ from fastapi.responses import Response
 from sqlalchemy import String, func
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+import visibility
 from fastapi import FastAPI, HTTPException, Request, Depends, Header
 from starlette.datastructures import Headers, MutableHeaders
 import commands, contracts, reports
 
 from pydantic import BaseModel, Field, ConfigDict, TypeAdapter
 from models import WebSession, User, Project, Member, Task, Event, Config, Session, now
-from delivery import enqueue, tick, manual
+from delivery import enqueue, tick, manual, cancel_jobs
 from ai import local_provider_key, configure, generate
 from sqlalchemy import (
     and_,
@@ -177,11 +178,29 @@ _STATE_USER = _SESSION_USER.add_columns(
 )
 
 
+# Use the same PostgreSQL snapshot for membership, privacy and task reads.
+# Check every active membership, including archived projects and admins.
+_STATE_WITH_POLICY = _STATE_USER.add_columns(
+    select(Member.project)
+    .join(Project, Project.id == Member.project)
+    .where(
+        Member.user == User.id,
+        Member.active.is_(True),
+        Project.details["independent"].as_boolean().is_(True),
+    )
+    .correlate(User)
+    .exists()
+)
+
+
 def session_user(request, s, local):
     check_api(request)
     query = _SESSION_USER
     if request.url.path == "/api/state":
         query = _STATE_USER
+        if s.bind.dialect.name == "postgresql" and not s.in_transaction():
+            s.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+            query = _STATE_WITH_POLICY
     elif request.url.path == "/api/version":
         query = _VERSION_USER
     session = s.execute(query, {"digest": cookie_digest(request)}).one_or_none()
@@ -214,7 +233,7 @@ def session_user(request, s, local):
             "Sign in again",
             401,
         )
-    if query is _STATE_USER:
+    if query is _STATE_USER or query is _STATE_WITH_POLICY:
         s.info["many_projects"] = session[2]
     elif query is _VERSION_USER:
         s.info["polled_revision"] = session[2] or 0
@@ -223,6 +242,10 @@ def session_user(request, s, local):
         request.url.path != "/api/version"
         and ticket.expires <= stamp + LIFETIME - RENEW_INTERVAL
     ):
+        if query is _STATE_WITH_POLICY:
+            # Renew under READ COMMITTED so parallel renewals can race safely.
+            # After ending this snapshot reader() must use full filtering.
+            s.commit()
         updated = (
             s.query(WebSession)
             .filter(
@@ -233,6 +256,8 @@ def session_user(request, s, local):
         s.commit()
         if updated:
             request.state.refresh_cookie = True
+    elif query is _STATE_WITH_POLICY and not session[3]:
+        s.info["shared_snapshot"] = (s.get_transaction(), u.id)
     return u
 
 
@@ -405,18 +430,26 @@ def revoke(target: str, request: Request, s=Depends(db), u=Depends(identity)):
     return {"ok": True}
 
 
+def reader(s=Depends(db), u=Depends(identity)):
+    if s.info.get("shared_snapshot") != (s.get_transaction(), u.id):
+        visibility.scope_reads(s, u.id)
+    return u
+
+
 @app.get("/api/notes/{tid}", response_model=list[contracts.NoteView])
-def discussion(tid: int, s=Depends(db), u=Depends(identity)):
+def discussion(tid: int, s=Depends(db), u=Depends(reader)):
     return work.notes(s, u, tid)
 
 
 @app.get("/api/files/{nid}")
-def download(nid: int, s=Depends(db), u=Depends(identity)):
+def download(nid: int, s=Depends(db), u=Depends(reader)):
     from urllib.parse import quote
 
     n = s.get(Note, nid)
     check(n and n.payload)
-    work.accessible(s, s.get(Task, n.task).project, u.id)
+    task = s.get(Task, n.task)
+    check(task, "File unavailable", 404)
+    work.accessible(s, task.project, u.id)
     return Response(
         n.payload,
         media_type="application/octet-stream",
@@ -428,15 +461,35 @@ def download(nid: int, s=Depends(db), u=Depends(identity)):
 
 
 def _revision_query(admin, uid=None):
+    poll_filters = ()
     if uid is None:
         uid = bindparam("uid")
+    else:
+        # Session polls run before reader() can scope the connection.
+        # Ignore the same hidden events as the workspace, or the client
+        # refreshes a snapshot that can never reach the advertised revision.
+        visible_task = (
+            select(Task.id)
+            .join(Project, Project.id == Task.project)
+            .where(
+                Task.id == Event.task,
+                or_(
+                    Task.creator == uid,
+                    Task.owner == uid,
+                    Project.details["independent"].as_boolean().is_not(True),
+                ),
+            )
+            .correlate_except(Task, Project)
+            .exists()
+        )
+        poll_filters = (or_(Event.task.is_(None), visible_task),)
 
     # Each MAX can stop at the last matching index entry. A combined OR
     # can instead skip the entire history of every unrelated project.
     def latest(*filters):
         return (
             select(func.max(Event.id).label("last_id"))
-            .where(*filters)
+            .where(*filters, *poll_filters)
             .correlate_except(Event)
         )
 
@@ -714,6 +767,8 @@ _POSTGRES_WORKSPACE = {
     for many in (False, True)
 }
 
+visibility.prepare_workspace(_POSTGRES_WORKSPACE)
+
 
 def _project_window_access(admin):
     return (
@@ -768,7 +823,7 @@ def _workspace(s, u, admin, mode, target):
 
 
 @app.get("/api/version")
-def latest(s=Depends(db), u=Depends(identity)):
+def latest(s=Depends(db), u=Depends(reader)):
     if "polled_revision" in s.info:
         return {"revision": s.info["polled_revision"]}
     return {"revision": revision(s, u)}
@@ -814,7 +869,7 @@ _POSTGRES_FOCUS = select(
 
 
 @app.get("/api/tasks/{tid}/focus", response_model=contracts.FocusedTask)
-def focus_task(tid: int, s=Depends(db), u=Depends(identity)):
+def focus_task(tid: int, s=Depends(db), u=Depends(reader)):
     # A Quick Open hit may belong to another project or a later board page.
     # Authorize it again and keep the current view's rows and totals intact.
     check(
@@ -869,7 +924,7 @@ _QUICK_MATCH = _QUICK_TEXT.where(
 
 
 @app.post("/api/quick", response_model=list[contracts.QuickHit])
-def quick_search(d: QuickSearch, s=Depends(db), u=Depends(identity)):
+def quick_search(d: QuickSearch, s=Depends(db), u=Depends(reader)):
     # Keep the query text out of URLs. Search the same title and subtitle
     # as the dialog, treating percent and underscore as literal characters.
     check(u.role in ("member", "manager", "admin"))
@@ -933,7 +988,7 @@ def choices(
     after: int = 0,
     templates: bool = False,
     s=Depends(db),
-    u=Depends(identity),
+    u=Depends(reader),
 ):
     check(u.role in ("member", "manager", "admin"))
     check(0 < pid < 2**31 and 0 <= after < 2**31, "Invalid cursor", 422)
@@ -969,7 +1024,7 @@ def choices(
 
 
 @app.get("/api/tasks/{tid}", response_model=contracts.TaskView)
-def one_task(tid: int, s=Depends(db), u=Depends(identity)):
+def one_task(tid: int, s=Depends(db), u=Depends(reader)):
     t = s.scalar(_ONE_TASK, {"uid": u.id, "tid": tid})
     check(t and u.role != "pending", "Task unavailable", 404)
     return commands.task_data(t)
@@ -980,7 +1035,7 @@ def one_task(tid: int, s=Depends(db), u=Depends(identity)):
     response_model=contracts.Lane,
     response_model_exclude_unset=True,
 )
-def lane_page(pid: int, status: str, after: str, s=Depends(db), u=Depends(identity)):
+def lane_page(pid: int, status: str, after: str, s=Depends(db), u=Depends(reader)):
     check(u.role in ("manager", "member", "admin") and 0 < pid < 2**31)
     return commands.lane(s, pid, u.id, status, after)
 
@@ -1017,7 +1072,7 @@ def more_tasks(
     context: bool = False,
     x_karya_filter: str = Header(default=""),
     s=Depends(db),
-    u=Depends(identity),
+    u=Depends(reader),
 ):
     check(u.role != "pending" and after > 0)
     if context:
@@ -1047,7 +1102,7 @@ def more_tasks(
     response_model_exclude_unset=True,
 )
 def timeline_page(
-    pid: int, offset: int, version: int, s=Depends(db), u=Depends(identity)
+    pid: int, offset: int, version: int, s=Depends(db), u=Depends(reader)
 ):
     check(
         0 < pid < 2**31 and 0 < offset < 2**31 and offset % commands.WINDOW_SIZE == 0,
@@ -1070,9 +1125,7 @@ def timeline_page(
     response_model=contracts.Page,
     response_model_exclude_unset=True,
 )
-def archive_page(
-    pid: int, offset: int, version: int, s=Depends(db), u=Depends(identity)
-):
+def archive_page(pid: int, offset: int, version: int, s=Depends(db), u=Depends(reader)):
     check(
         0 < pid < 2**31 and 0 < offset < 2**31 and offset % commands.WINDOW_SIZE == 0,
         "Invalid archive offset",
@@ -1102,7 +1155,7 @@ def date_page(
     high: int,
     calendar: bool,
     s=Depends(db),
-    u=Depends(identity),
+    u=Depends(reader),
 ):
     check(u.role in ("member", "manager", "admin"))
     return reports.continuation(
@@ -1135,7 +1188,7 @@ def state(
     x_karya_periods: str = Header(default=""),
     x_karya_filter: str = Header(default=""),
     s=Depends(db),
-    u=Depends(identity),
+    u=Depends(reader),
 ):
     initial = {"bootstrap": web_config()} if x_karya_boot == "1" else {}
     if u.role == "pending":
@@ -1315,6 +1368,7 @@ class Form(BaseModel):
     model_config = ConfigDict(extra="forbid", str_max_length=4000)
     items: list[Item] = Field(default_factory=list, max_length=100)
     titles: list[str] = Field(default_factory=list, max_length=30)
+    independent: bool | None = None
     workflow: str = ""
     milestones: str = ""
     archived: bool = False
@@ -1359,6 +1413,13 @@ def lock_project(s, pid):
 
 
 def transfer(s, p, old, new):
+    cancel_jobs(
+        s,
+        select(Task.id).where(
+            Task.project == p.id, Task.owner == old, Task.status != "Done"
+        ),
+        "Reassigned",
+    )
     wake = None if p.details.get("archived") else case((work.ACTIVE_TASK, now()))
     s.execute(
         update(Task)
@@ -1466,6 +1527,17 @@ def change(op, d, s, u, key, view=""):
         u.prefs = {**u.prefs, "read": min(d.id, revision(s, u))}
         return commands.finish(s, {"ok": True})
     elif op == "role":
+        # Serialize both participants so two admins cannot demote each other
+        # concurrently and leave the workspace without an administrator.
+        participants = (
+            s.query(User)
+            .filter(User.id.in_([u.id, d.user]))
+            .order_by(User.id)
+            .with_for_update()
+            .populate_existing()
+            .all()
+        )
+        check(len(participants) == 2 and u.role == "admin")
         v = target()
         if (
             d.role == "suspended"
@@ -1498,10 +1570,10 @@ def change(op, d, s, u, key, view=""):
             s.flush()
         check(
             v.id != u.id
-            and v.role != "admin"
-            and d.role in ("member", "manager", "suspended")
+            and d.role in ("member", "manager", "suspended", "admin")
+            and (d.role != "admin" or v.role in ("member", "manager"))
         )
-        if d.role != "manager":
+        if d.role not in ("manager", "admin"):
             check(
                 not s.query(Project).filter_by(manager=v.id).first(),
                 "Transfer managed projects first",
@@ -1534,7 +1606,11 @@ def change(op, d, s, u, key, view=""):
         wake = True
     elif op == "project":
         check(u.role == "manager" and d.title.strip())
-        p = Project(name=d.title.strip(), manager=u.id)
+        p = Project(
+            name=d.title.strip(),
+            manager=u.id,
+            details={"independent": True} if d.independent else {},
+        )
         s.add(p)
         s.flush()
         pid = p.id
@@ -1614,6 +1690,8 @@ def change(op, d, s, u, key, view=""):
                     m.active = m.pending == "add"
                 m.pending = ""
         else:
+            independent = p.details.get("independent", False)
+            manager = manager and not independent
             locked = None
             prerequisite = None
             if op != "ai":
@@ -1650,13 +1728,45 @@ def change(op, d, s, u, key, view=""):
                 }
             check(active(u.id))
             check(not p.details.get("archived"), "Restore this project first", 409)
+            if independent:
+                requested = {x.id for x in d.items}
+                if op not in ("create", "plan", "bulk", "ai"):
+                    requested.add(d.id)
+                if d.blocked:
+                    requested.add(d.blocked)
+                if op == "order":
+                    requested.add(d.user)
+                if requested:
+                    allowed = (
+                        s.query(Task.id)
+                        .filter(
+                            Task.id.in_(requested),
+                            Task.project == pid,
+                            or_(Task.owner == u.id, Task.creator == u.id),
+                        )
+                        .count()
+                    )
+                    check(allowed == len(requested))
+                if op == "ai":
+                    visibility.scope_reads(s, u.id)
             if op == "bulk":
                 events = work.bulk(s, u, p, d)
+                if d.action in ("archive", "trash", "assign") or (
+                    d.action == "status" and d.status == "Done"
+                ):
+                    cancel_jobs(
+                        s,
+                        [x.id for x in d.items],
+                        {"assign": "Reassigned", "status": "Completed"}.get(
+                            d.action, "Archived"
+                        ),
+                        d.owner if d.action == "assign" else None,
+                    )
                 # Only the authenticated project can supply replacement rows.
                 # Read under the same lock, but keep task data out of receipts.
                 prefix = f"list:{pid}:"
                 refill = None
-                if view.startswith(prefix):
+                if view.startswith(prefix) and not independent:
                     refill = commands.list_page(
                         s, [pid], list_number(view[len(prefix) :])
                     )
@@ -1681,7 +1791,7 @@ def change(op, d, s, u, key, view=""):
                         parent
                         and parent.project == pid
                         and (manager or parent.creator == u.id)
-                        and parent.status != "Done"
+                        and (independent or parent.status != "Done")
                         and not parent.archived
                         and not parent.parent
                     )
@@ -1729,7 +1839,7 @@ def change(op, d, s, u, key, view=""):
                     parent = task(d.parent)
                     check((manager or parent.creator == u.id) and not parent.archived)
                     check(
-                        not parent.parent and parent.status != "Done",
+                        not parent.parent and (independent or parent.status != "Done"),
                         "Parent must be open",
                         409,
                     )
@@ -1753,6 +1863,8 @@ def change(op, d, s, u, key, view=""):
                 if op in ("archive", "trash", "restore"):
                     check(edit)
                     work.lifecycle(s, t, op)
+                    if op != "restore":
+                        cancel_jobs(s, [t.id], "Archived")
                     wake = True
                 elif op == "duplicate":
                     check(active(u.id))
@@ -1780,7 +1892,11 @@ def change(op, d, s, u, key, view=""):
                     manual(s, t, d.body)
                     wake = True
                 elif op == "status":
-                    work.change_status(s, t, d.status, u, manager, work.stages(p))
+                    if d.status == "Done":
+                        cancel_jobs(s, [t.id], "Completed")
+                    work.change_status(
+                        s, t, d.status, u, manager, work.stages(p), independent
+                    )
                     wake = True
                 elif op == "edit":
                     check(edit)
@@ -1802,7 +1918,13 @@ def change(op, d, s, u, key, view=""):
                 notify_owner = t.owner != d.owner and u.id != d.owner
                 if t.owner != d.owner:
                     t.manual = 0
+                if op == "edit" and t.due != d.due:
+                    t.deadline_revision += 1
                 if (t.owner, t.due) != (d.owner, d.due):
+                    if op == "edit":
+                        cancel_jobs(
+                            s, [t.id], "Rescheduled" if t.due != d.due else "Reassigned"
+                        )
                     t.warned = False
                     t.last = 0
                     t.escalated = False
@@ -1903,4 +2025,85 @@ def patch_task(
 ):
     return _ack_response(
         change("status", Form(id=tid, **d.model_dump()), s, u, idempotency_key)
+    )
+
+
+@app.get("/api/ready")
+def ready(s=Depends(db)):
+    s.execute(select(Task.deadline_revision).limit(1))
+    return {"ready": True}
+
+
+@app.get("/api/insights")
+def insights(
+    scope: str,
+    metric: str = "",
+    start: int = 0,
+    end: int = 0,
+    page: int = 0,
+    owner: int = 0,
+    status: str = "",
+    since: str = "",
+    until: str = "",
+    s=Depends(db),
+    u=Depends(identity),
+):
+    from insights import report
+
+    return report(s, u, scope, metric, start, end, page, owner, status, since, until)
+
+
+@app.post("/api/retry-mail")
+def retry_mail(token: str, s=Depends(db), u=Depends(identity)):
+    from models import MailJob
+    from delivery import mark
+
+    check(u.role == "admin")
+    check(u.fresh, "Confirm your identity to continue.", 428)
+    job = s.get(MailJob, token, with_for_update=True)
+    check(job and job.stage == "Failed", "Only exhausted jobs can be retried", 409)
+    job.failures = 0
+    job.available = now()
+    mark(s, job, "Pending", "Administrator requested retry", u.id)
+    s.commit()
+    enqueue(now())
+    return {"ok": True}
+
+
+@app.get("/api/tasks/{tid}/reminders")
+def task_reminders(tid: int, page: int = 0, s=Depends(db), u=Depends(identity)):
+    from insights import ZONE, SIZE
+    from models import MailJob
+
+    check(0 < tid < 2**31 and 0 <= page < 100000, "Invalid page or task", 422)
+    t = s.scalar(_ONE_TASK, {"uid": u.id, "tid": tid})
+    check(t and u.role in ("member", "manager", "admin"), "Task unavailable", 404)
+    p = s.get(Project, t.project)
+    check(
+        u.id in (t.owner, t.creator)
+        or (u.id == p.manager and not p.details.get("independent")),
+        "Task unavailable",
+        404,
+    )
+    jobs = (
+        s.query(MailJob)
+        .filter_by(task=tid)
+        .order_by(MailJob.updated.desc().nullslast(), MailJob.token)
+        .offset(page * SIZE)
+        .limit(SIZE + 1)
+        .all()
+    )
+    return dict(
+        zone=ZONE.key,
+        more=len(jobs) > SIZE,
+        rows=[
+            dict(
+                kind=j.kind,
+                stage=j.stage,
+                reason=j.reason,
+                at=j.updated,
+                attempts=j.attempts,
+            )
+            for j in jobs[:SIZE]
+        ],
     )

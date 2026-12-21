@@ -676,7 +676,15 @@ def navigation(page, n):
         page.goto(host + "/projects/1/board")
         page.locator(".card").first.wait_for()
         report_view(n, "filter", trial, page.evaluate("filterProfile", n))
-        assert page.locator(".projectHeading progress").get_attribute("max") == "1"
+        # A filtered board shows matching cards without project progress.
+        assert page.locator(".lane .card").count() == 1
+        assert page.locator(".lane .card").get_attribute("data-task-id") == str(n)
+        assert page.locator(".projectHeading progress").count() == 0
+        page.get_by_role("button", name="Clear filters").click()
+        page.wait_for_function(
+            "n => document.querySelector('.projectHeading progress')?.max === n",
+            arg=n,
+        )
 
 
 def spread(page, n):
@@ -839,12 +847,19 @@ def surfaces(page, n):
     with Session.begin() as s:
         s.execute(text("UPDATE tasks SET archived='archive',wake=NULL"))
     for trial in range(4):
-        page.goto(host + "/projects/1/archive", wait_until="commit")
-        sample = page.evaluate("routeProfile")
+        # Inspect the actual navigation response without an extra state read.
+        with page.expect_response(
+            lambda r: (
+                r.url == host + "/api/state"
+                and r.request.headers.get("x-karya-view") == "archive-page:1"
+            )
+        ) as archive:
+            page.goto(host + "/projects/1/archive", wait_until="commit")
+            sample = page.evaluate("routeProfile")
         report("archive", trial, sample)
-        assert page.locator(".projectHeading progress").get_attribute("max") == str(
-            n + 4
-        )
+        assert archive.value.status == 200
+        assert archive.value.json()["archive"]["total"] == n + 4
+        assert page.locator(".projectHeading progress").count() == 0
         last(".row", name)
     with page.expect_response(lambda r: r.url.endswith("/api/do/restore")) as restored:
         page.locator(".row", has_text=name).get_by_text("Restore").click()

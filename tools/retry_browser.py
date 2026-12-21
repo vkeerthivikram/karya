@@ -369,8 +369,19 @@ try:
             assert theme.headers["cache-control"] == "private, no-store"
             script = page.locator('script[src^="/assets/theme-"]').get_attribute("src")
             hashed = ctx.request.get(host + script)
-            assert hashed.status == 200 and hashed.body() == theme.body()
-            assert "immutable" in hashed.headers["cache-control"]
+            # The production bundle starts with the theme and appends the
+            # early state loader. Compare the served bytes to the build.
+            built = Path("dist/assets") / Path(script).name
+            assert script == "/assets/" + built.name
+            assert hashed.status == 200
+            assert (
+                hashed.headers["cache-control"] == "public, max-age=31536000, immutable"
+            )
+            bundle = hashed.body()
+            assert bundle == built.read_bytes()
+            assert theme.body() == Path("public/theme.js").read_bytes()
+            assert bundle.startswith(theme.body())
+            assert b"karyaInitial" in bundle[len(theme.body()) :]
             print("Immutable JS and CSS, private HTML and state passed")
 
             page.goto(host + "/projects/1/archive")
@@ -916,9 +927,9 @@ try:
             expect(title).to_have_text("History 60")
             before_home = len(reads)
             page.goto(host + "/")
-            page.wait_for_url(host + "/projects/1/board")
-            first_card.wait_for()
-            assert reads[before_home:] == ["home"]
+            page.wait_for_url(host + "/dashboard")
+            expect(page.locator(".distribution").first).to_be_visible()
+            assert reads[before_home:] == ["overview"], reads[before_home:]
             page.go_back()
             expect(title).to_have_text("History 60")
             print("Signed-in home, legacy task link and Back passed")
@@ -1171,7 +1182,8 @@ try:
 
             page.route("**/api/config", config)
             page.route("**/api/state", cloud_state, times=1)
-            page.goto(host + "/")
+            # The confirmation flow needs an editable board card.
+            page.goto(host + "/projects/1/board")
             page.locator(".card").first.wait_for()
             assert not configs
             assert not page.evaluate("""performance.getEntriesByType('resource').some(

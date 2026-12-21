@@ -1,6 +1,6 @@
-import os, logging, httpx, secrets
+import os, logging, httpx, secrets, json
 from functools import cache
-from models import MailJob
+from models import MailJob, MailAttempt
 from models import Config, User, Task, Event, Member, Project, Session, now
 from fastapi import HTTPException
 
@@ -36,13 +36,70 @@ def resend_email(key, to, subject, text, token=None):
         raise HTTPException(503, "Email delivery unavailable.") from None
 
 
+def mark(s, job, stage, reason="", actor=None):
+    job.updated = now()
+    job.stage, job.reason = stage, reason
+    s.add(
+        MailAttempt(
+            token=job.token, stage=stage, reason=reason, at=job.updated, actor=actor
+        )
+    )
+    logging.getLogger("uvicorn.error").info(
+        json.dumps(
+            dict(
+                event="reminder",
+                task=job.task,
+                stage=stage,
+                attempt=job.attempts,
+                at=job.updated,
+            )
+        )
+    )
+
+
+def cancel(s, job, reason):
+    job.available = job.lease = None
+    job.body = job.title = ""
+    mark(s, job, "Cancelled", reason)
+
+
+def cancel_jobs(s, ids, reason, keep_owner=None):
+    if s.bind.dialect.name == "postgresql" and not reason.startswith(
+        ("Project", "Reminder")
+    ):
+        # The migration installs an AFTER UPDATE trigger for task changes.
+        return
+    jobs = s.query(MailJob).filter(
+        MailJob.task.in_(ids),
+        MailJob.stage.in_(["Pending", "Retry scheduled", "Failed", "Sending"]),
+    )
+    if keep_owner is not None:
+        jobs = jobs.filter(MailJob.owner != keep_owner)
+    for job in jobs.order_by(MailJob.token).with_for_update():
+        # An in-flight transport cannot be recalled. Revalidate on lease recovery.
+        if not job.lease or job.available <= now():
+            cancel(s, job, reason)
+
+
 def send(s, t, uid, kind, token, body=""):
     u = s.get(User, uid)
     m = s.get(Member, (t.project, uid))
     if u.role in ("suspended", "pending") or not m or not m.active:
         return
 
-    if s.get(MailJob, token) or s.query(Event.id).filter_by(token=token).first():
+    existing = s.get(MailJob, token)
+    if existing:
+        # Reopening an item may make a never-sent cancellation eligible again.
+        if (
+            existing.stage == "Cancelled"
+            and existing.attempts == 0
+            and token.startswith("overdue-")
+        ):
+            existing.title = t.title
+            existing.available = now()
+            mark(s, existing, "Pending", "Eligible again")
+        return
+    if s.query(Event.id).filter_by(token=token).first():
         return
     s.add(
         MailJob(
@@ -51,6 +108,8 @@ def send(s, t, uid, kind, token, body=""):
             recipient=uid,
             owner=t.owner,
             deadline=t.due,
+            revision=t.deadline_revision,
+            updated=now(),
             title=t.title,
             body=body,
             kind=kind,
@@ -82,6 +141,11 @@ def claim():
             or t.status == "Done"
             or t.owner != job.owner
             or job.deadline != t.due
+            or (job.revision is not None and job.revision != t.deadline_revision)
+            or (
+                p.details.get("independent")
+                and (t.due >= now() or job.kind not in ("Overdue", "Manual reminder"))
+            )
             or recipient != job.recipient
             or not m
             or not m.active
@@ -89,12 +153,12 @@ def claim():
             or (job.kind == "Due soon" and t.due <= now())
         )
         if invalid:
-            job.available = None
-            job.body = job.title = ""
+            cancel(s, job, "Task, deadline or recipient no longer eligible")
             return False
         job.lease = secrets.token_hex(12)
         job.available = now() + 90
         job.attempts += 1
+        mark(s, job, "Sending")
         return job, t.project, user.email
 
 
@@ -121,7 +185,13 @@ def dispatch(limit=50):
                     raise HTTPException(503)
                 receipt = resend_email(key, email, subject, message, job.token)
             delivered = True
-        except Exception:
+        except Exception as exc:
+            if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
+                failure = "Transport timed out. Check acceptance before retrying."
+            elif isinstance(exc, ConnectionError):
+                failure = "Connection to the mail transport failed."
+            else:
+                failure = "Transport did not confirm acceptance"
             delivered = False
             logging.warning("Reminder transport failed on attempt %d", job.attempts)
         with Session.begin() as s:
@@ -130,6 +200,7 @@ def dispatch(limit=50):
                 continue
             row.lease = None
             if delivered:
+                mark(s, row, "Sent")
                 s.add(
                     Event(
                         project=pid,
@@ -142,8 +213,15 @@ def dispatch(limit=50):
                     )
                 )
             else:
-                if row.attempts < 8:
-                    retry = now() + min(3600, 300 * 2 ** (row.attempts - 1))
+                row.failures += 1
+                if row.failures < 8:
+                    retry = now() + min(3600, 300 * 2 ** (row.failures - 1))
+                mark(
+                    s,
+                    row,
+                    "Retry scheduled" if retry else "Failed",
+                    failure,
+                )
                 s.add(
                     Event(
                         project=pid,
@@ -153,7 +231,7 @@ def dispatch(limit=50):
                     )
                 )
             row.available = retry
-            if retry is None:
+            if delivered:
                 row.body = row.title = ""
         if retry:
             enqueue(retry)
@@ -205,6 +283,14 @@ def process(s, t):
         or t.status == "Done"
     ):
         t.wake = None
+        return
+    if s.get(Project, t.project).details.get("independent"):
+        if n <= t.due:
+            t.wake = t.due + 1
+        else:
+            token = f"overdue-{t.id}-{t.owner}-{t.deadline_revision}"
+            send(s, t, t.owner, "Overdue", token)
+            t.wake = None
         return
     base = f"task-{t.id}-{t.version}-"
     if n < t.due:
@@ -271,6 +357,8 @@ def tick():
             at = t.wake
         enqueue(at)
     dispatch()
+    with Session.begin() as s:
+        s.query(Config).filter_by(id=1).update({"heartbeat": now()})
     if len(ids) == 25:
         enqueue(now())
 
@@ -282,9 +370,18 @@ def manual(s, t, body):
         or t.status == "Done"
     ):
         raise HTTPException(409, "Already complete")
+    if s.get(Project, t.project).details.get("independent") and t.due >= now():
+        raise HTTPException(409, "Wait until the deadline has passed")
     if t.manual + s.get(Config, 1).cooldown * 60 > now():
         raise HTTPException(429, "Reminder cooldown active")
-    send(s, t, t.owner, "Manual reminder", f"manual-{t.id}-{t.manual}", body)
+    send(
+        s,
+        t,
+        t.owner,
+        "Manual reminder",
+        f"manual-{t.id}-{t.owner}-{t.deadline_revision}-{t.version}-{t.manual}",
+        body,
+    )
     t.manual = now()
 
 

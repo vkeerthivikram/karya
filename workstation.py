@@ -464,7 +464,8 @@ ai.local_vault = vault
 # Pay for tracing the imported dependencies before serving local traffic.
 # Otherwise the first full collection can stall an edit holding task locks.
 gc.collect()
-threading.Thread(target=worker, daemon=True).start()
+if os.getenv("KARYA_EXTERNAL_WORKER") != "1":
+    threading.Thread(target=worker, daemon=True).start()
 
 
 class WorkspaceFiles(StaticFiles):

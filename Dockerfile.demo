@@ -1,0 +1,11 @@
+FROM python:3.14-slim
+WORKDIR /srv
+COPY requirements.txt requirements-local.txt ./
+RUN pip install --no-cache-dir -r requirements-local.txt
+COPY visibility.py contracts.py commands.py telemetry.py collaboration.py main.py models.py delivery.py reports.py insights.py ai.py workstation.py demo_seed.py alembic.ini ./
+COPY migrations migrations
+COPY dist dist
+RUN mkdir -p .local/workspace && chown 65532 .local/workspace
+USER 65532
+ENV PYTHONDONTWRITEBYTECODE=1
+CMD ["python","demo_seed.py","web"]

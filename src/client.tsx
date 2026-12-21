@@ -224,6 +224,7 @@ export function LaneCards({
   card,
   more,
   rows = false,
+  overscan = 3,
   height = { vh: 65, max: 900 },
   paging = null,
 }) {
@@ -250,7 +251,7 @@ export function LaneCards({
       </>
     );
   return (
-    <VirtualRows {...{ items, card, rows, height, load, button, paging }} />
+    <VirtualRows {...{ items, card, rows, height, load, button, paging, overscan }} />
   );
 }
 
@@ -317,7 +318,7 @@ function WindowedRows({ visible, range, paging, items, draw }) {
   });
 }
 
-function VirtualRows({ items, card, rows, height, load, button, paging }) {
+function VirtualRows({ items, card, rows, height, load, button, paging, overscan }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const getItemKey = React.useCallback((i: number) => items[i].id, [items]);
   // Render a first viewport without waiting for an empty scroller to mount.
@@ -331,7 +332,7 @@ function VirtualRows({ items, card, rows, height, load, button, paging }) {
     count: paging?.total ?? items.length,
     getScrollElement: () => ref.current,
     estimateSize: () => (rows ? 56 : 145),
-    overscan: 3,
+    overscan,
     ...(paging ? { anchorTo: "end" as const } : { getItemKey }),
   });
   const visible = v.getVirtualItems();

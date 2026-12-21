@@ -1,0 +1,46 @@
+name: karya-brief
+x-app: &app
+  image: karya-brief:${KARYA_DEMO_TAG:-local}
+  network_mode: host
+  environment:
+    DATABASE_URL: postgresql+psycopg://postgres:${KARYA_DEMO_DB_PASSWORD:?Use tools/demo.sh}@127.0.0.1:55571/karya_sandbox
+    KARYA_SMTP_PORT: "11071"
+    KARYA_WORKSTATION: "1"
+    KARYA_EXTERNAL_WORKER: "1"
+    KARYA_TIMEZONE: Asia/Kolkata
+  volumes:
+    - demo_keys:/srv/.local/workspace
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${KARYA_DEMO_DB_PASSWORD}
+      POSTGRES_DB: karya_sandbox
+    ports: ["127.0.0.1:55571:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "karya_sandbox"]
+      interval: 2s
+      retries: 30
+  mail:
+    image: axllent/mailpit:v1.27.8
+    ports: ["127.0.0.1:11071:1025", "127.0.0.1:18071:8025"]
+  web:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile.demo
+    depends_on:
+      database: { condition: service_healthy }
+      mail: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8177/api/ready')"]
+      interval: 3s
+      retries: 20
+  worker:
+    <<: *app
+    depends_on:
+      web: { condition: service_healthy }
+    command: ["python","demo_seed.py","worker"]
+volumes:
+  demo_keys:

@@ -30,6 +30,12 @@ The MP4 includes synthetic English narration, on-screen captions and chapter mar
 
 Both recordings use the built React app and local API with disposable SQLite data and test accounts. They skip sign-in and MFA. The longer tour captures real reminder jobs before they leave the local system. It uses a prepared Astra response so you can see how to review a plan. Neither recording calls a live AI service or sends mail to an external inbox.
 
+## Independent tasks and reporting
+
+Open **Dashboard → My work** for your assignments, **Work I manage** for items you created or **Delivery desk** for administrator operations. Choose **Independent tasks** when creating a project or in **Team → Project settings** to close tasks separately and send one overdue notice per deadline revision and assignee. Team review retains the original approval and escalation behavior.
+
+[Operational requirements](docs/operational-requirements.md) · [Design](docs/design.md) · [Mermaid diagrams](docs/diagrams/brief.md) · [Test plan](docs/test-plan.md) · [Defence presentation demo](docs/demo.md#defence-presentation)
+
 ## Try it locally
 
 Use the [two-minute sample board](docs/demo.md#rehearse-with-sample-data) to try Karya without keeping the data. For a persistent workspace, use Python 3.14, Node.js 24 with npm, and a running Docker daemon. Run these commands from the repository root in a shell without `DATABASE_URL` or `K_SERVICE` overrides.
@@ -118,6 +124,8 @@ The browser smoke test uses the built client and a temporary SQLite database. To
 
 ## Where to go next
 
+- [Product requirements](docs/prd.md) defines who can do what and how to check each workflow.
+- [Development and release history](docs/sdlc.md) traces the original brief through production, including fixes, test evidence and open checks.
 - [Architecture](docs/architecture.md) traces a status change from the drawer through authorization, concurrency checks and reminders.
 - [Infrastructure](docs/infra.md) maps local and cloud resources, identities, private state and failure symptoms.
 - [Deployment](docs/deployment.md) distinguishes first provisioning, subsequent releases, verification and recovery. A push alone does not deploy Karya.

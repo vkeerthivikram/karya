@@ -1,5 +1,7 @@
 # Karya interaction and navigation benchmarks
 
+See the [workspace visibility retest](visibility-performance.md) for shared and independent project timings.
+
 See the [workflow follow-up](workflow-performance.md) for the Timeline, Team and save retests against this build.
 
 19 December 2026 · Local PostgreSQL 17.12 and headless Chromium · [Harness](../tools/benchmark.py) · [Prior results](regression-performance.md)

@@ -1,0 +1,276 @@
+.app .workTabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  width: fit-content;
+  padding: 4px;
+  background: var(--soft);
+  border-radius: 18px;
+}
+.workTabs a,
+.insights a {
+  text-decoration: none;
+  color: inherit;
+}
+.workTabs a {
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 15px;
+  font-weight: 600;
+}
+.workTabs a[aria-current],
+.workTabs a:hover {
+  color: var(--accent);
+  background: var(--bg);
+  box-shadow: 0 2px 6px #42112a10;
+}
+.insights {
+  container-type: inline-size;
+  padding-bottom: 40px;
+}
+.reportHead,
+.reportRow,
+.reportHead small,
+.reportHead a,
+.reportCards span,
+.reportWin,
+.reportFilters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.reportHead,
+.reportCards span,
+.reportRow {
+  justify-content: space-between;
+}
+.insights .reportHead h1 {
+  font:
+    630 clamp(30px, 5cqw, 54px)/1.12 "Fraunces Variable",
+    serif;
+  letter-spacing: -0.045em;
+  margin: 10px 0;
+}
+.reportHead small,
+.insights .reportHead a,
+.insights nav a {
+  color: var(--accent);
+  font-weight: 650;
+}
+.insights p,
+.reportRow small {
+  color: var(--quiet);
+  font-size: 14px;
+  margin: 5px 0;
+  display: block;
+}
+.reportCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
+  gap: 12px;
+  margin: 22px 0;
+}
+.reportCards a,
+.reportChart,
+.emptyReport {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px;
+}
+.reportCards span {
+  font-size: 14px;
+  font-weight: 650;
+}
+.reportCards strong {
+  font:
+    650 42px "DM Sans Variable",
+    sans-serif;
+  display: block;
+  letter-spacing: -0.05em;
+}
+.reportCards small {
+  color: var(--quiet);
+}
+.reportChart {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: center;
+  gap: 24px;
+  background: linear-gradient(
+    125deg,
+    var(--wash),
+    var(--paper) 60%,
+    var(--sel)
+  );
+  padding: clamp(16px, 4cqw, 44px);
+}
+.insights .reportChart h2 {
+  font:
+    610 28px "Fraunces Variable",
+    serif;
+}
+.insights .reportWin {
+  margin-top: 22px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.reportBars {
+  display: flex;
+  gap: 3px;
+  align-items: stretch;
+}
+.reportBars a {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  text-align: center;
+  font-size: 12px;
+  min-width: 0;
+}
+.reportBars i {
+  display: block;
+  border-radius: 16px 16px 4px 4px;
+  width: min(70%, 42px);
+  background: color-mix(in srgb, var(--accent) 55%, var(--sand));
+  transform-origin: bottom;
+}
+.reportBars a:last-child i,
+.reportBars a:hover i {
+  background: var(--accent);
+}
+.reportRow {
+  padding: 18px 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.reportRow details {
+  max-width: 100%;
+}
+.reportFilters,
+.insights nav {
+  margin: 18px 0;
+}
+.insights a.reportRow:hover,
+.reportCards a:hover {
+  background: var(--sel);
+  border-color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reportBars i {
+    animation: unfoldBar 0.42s ease-out;
+  }
+  .reportCards a {
+    transition: transform 0.18s;
+  }
+  .reportCards a:hover {
+    transform: translateY(-3px);
+  }
+}
+@keyframes unfoldBar {
+  from {
+    transform: scaleY(0.04);
+  }
+}
+@container (max-width:680px) {
+  .reportChart {
+    grid-template-columns: 1fr;
+  }
+  .reportCards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .reportCards a {
+    padding: 12px;
+  }
+  .reportFilters label {
+    display: grid;
+    max-width: 100%;
+  }
+}
+
+.insights[data-scope="mine"] {
+  --scene: url(/flight.webp);
+}
+.insights[data-scope="managed"] {
+  --scene: url(/summit.webp);
+}
+.insights[data-scope="operations"] {
+  --scene: url(/beacon.webp);
+}
+.insights[data-summary="true"] .reportHead {
+  min-height: 162px;
+  padding: 24px 30px;
+  border-radius: 24px;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, var(--paper) 36%, transparent 75%),
+    var(--scene) right 48% / auto 150% no-repeat,
+    var(--paper);
+}
+.reportHead button {
+  background: var(--bg);
+  border-color: var(--line);
+}
+.insights[data-summary="true"] .reportHead button {
+  align-self: flex-start;
+}
+.insights[data-scope="operations"] .reportCards {
+  grid-template-columns: repeat(4, 1fr);
+}
+.reportFilters label {
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.reportFilters {
+  align-items: flex-end;
+}
+.reportFilters select,
+.reportFilters input {
+  color: var(--ink);
+}
+@container (max-width:760px) {
+  .insights[data-scope="operations"] .reportCards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .insights[data-summary="true"] .reportHead {
+    padding: 16px;
+    min-height: 148px;
+    background-size:
+      auto,
+      auto 100%;
+    background-position:
+      center,
+      right center;
+    background-image:
+      linear-gradient(
+        90deg,
+        var(--paper) 26%,
+        color-mix(in srgb, var(--paper) 90%, transparent) 48%,
+        transparent 94%
+      ),
+      var(--scene);
+  }
+  .insights[data-summary="true"] .reportHead button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .insights:not([data-scope="operations"]) .reportCards a:last-child {
+    grid-column: 1/-1;
+  }
+  .reportFilters label {
+    display: flex;
+    flex: 1;
+    max-width: 100%;
+  }
+  .reportFilters select,
+  .reportFilters input {
+    width: 100%;
+  }
+}

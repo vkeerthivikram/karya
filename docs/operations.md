@@ -16,7 +16,7 @@ Karya requires a login within the last five minutes for access and role changes,
 
 Signing out deletes the session. Suspension invalidates all of that user's sessions in the same transaction. The next authenticated request rejects revoked access. Cloud requests also check Firebase account status and token revocation. The server cannot remove data already rendered on a disconnected device.
 
-Make a backup and test the restore. Before starting this API, run `alembic upgrade head` through `cc3d9927ad32`. The upgrade adds the active List index, rewrites `tasks.details` as JSONB, builds date, link and activity indexes, then keeps per-stage totals in the task transaction. Allow for a table lock, disk space and the initial scan during migration. Test the upgrade with a copy of existing data, especially older `blocked` and `start` values that must fit signed 32-bit integers.
+Make a backup and test the restore. Before starting this API, run `alembic upgrade head` through `af2401100011`. The upgrade adds the active List index, rewrites `tasks.details` as JSONB, builds date, link and activity indexes, then keeps per-stage totals in the task transaction. Allow for a table lock, disk space and the initial scan during migration. Test the upgrade with a copy of existing data, especially older `blocked` and `start` values that must fit signed 32-bit integers.
 
 Rerun `provision_db.py` for runtime grants on `task_stage_totals` (SELECT, INSERT and UPDATE), notes, command_receipts, mail_jobs and sequences. The trigger runs with the writer's privileges. The recovery table is workstation-only and deliberately inaccessible to the cloud runtime role. Existing restricted runtime roles need SELECT, INSERT, UPDATE and DELETE on web_sessions. The provisioning script grants those privileges. Users with older bearer-only sessions must sign in again after the upgrade.
 
@@ -41,7 +41,7 @@ For later releases, configure the GitHub production environment with required re
 
 ## Delivery and recovery
 
-Karya saves the next check time with the task and queues the check after the transaction commits. Every callback claims due rows with PostgreSQL row locks and skips rows another worker is processing. Repeating a callback after success finds no due work. Long delays use intermediate wake-ups. An authenticated hourly scan catches missed dispatches, so outages can delay reminders.
+Karya saves the next check time with the task and queues the check after the transaction commits. Every callback claims due rows with PostgreSQL row locks and skips rows another worker is processing. Repeating a callback after success finds no due work. Long delays use intermediate wake-ups. The proposed Terraform schedule runs a recovery scan every minute. Older deployments scan hourly until the change is applied. See the [delivery design](design.md) for job states, attempts and retry operations.
 
 Karya saves a mail job for each manual or scheduled reminder before sending it. Workers lease jobs for 90 seconds and check membership, assignee, deadline and completion again before sending. Workers contact the provider after the transaction closes. Failed jobs back off from five minutes to one hour, stopping after eight attempts. A crash after sending but before acknowledgement may repeat a message on transports without deduplication. Scheduled and manual delivery use provider idempotency keys. Provider acceptance does not prove inbox delivery.
 
