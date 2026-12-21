@@ -35,7 +35,7 @@ npm ci
 The launcher builds the React client, starts PostgreSQL 17 and runs migrations. Open [Karya](http://127.0.0.1:8177) on the same computer.
 
 1. The first account becomes the administrator. Use a unique password of at least 12 characters and enrol an authenticator. Store the recovery codes from **Settings → Account** privately.
-2. [Configure Resend](docs/deploy.md#local-integration-without-cloud-access) under **Settings → Email** before teammates register. The test sends real email. Once teammates verify their email and enrol an authenticator, assign their roles under **Settings → Approvals**.
+2. [Configure Resend](docs/deploy.md#local-integration-without-cloud-access) under **Settings → Email** before teammates register. The test sends real email. Once teammates verify their email and enrol an authenticator, assign their [roles and permissions](docs/rbac.md) under **Settings → Approvals**.
 3. A manager creates a project and requests access for a teammate under **Team**. An administrator approves that request separately. The team can then assign work on the board.
 
 AI is optional. Administrators can configure a provider under **Settings → Reminders & AI**. Use only project content approved for that provider.

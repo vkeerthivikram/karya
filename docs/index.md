@@ -19,7 +19,7 @@ Each task and subtask counts separately. Assigning an independent subtask does n
 ## Find an answer
 
 - **Why does a report differ from Home?** Check [reporting decisions](design.md#reporting), the [request diagrams](diagrams/brief.md) and [acceptance cases](test-plan.md).
-- **Who may change a task?** Follow [architecture and visibility](architecture.md#identity-and-visibility). Review [keyboard and motion behavior](ui-character.md) before changing the interface.
+- **Who may change a task?** See the [RBAC permission table](rbac.md#task-permissions) and [architecture and visibility](architecture.md#identity-and-visibility). Review [keyboard and motion behavior](ui-character.md) before changing the interface.
 - **Why did a reminder fail?** Trace the job in [operations](operations.md#delivery-and-recovery) and check [hosted capacity and recovery](infra.md#capacity-and-recovery).
 - **How do I release or recover?** Use the [runbook](deployment.md), [GitHub setup](github.md) or [workstation provisioning guide](deploy.md).
 
