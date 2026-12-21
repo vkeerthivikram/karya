@@ -1,5 +1,7 @@
 # Karya product requirements
 
+**21 December update.** Team review remains the default. [Independent tasks](operational-requirements.md) adds separate parent closure, creator and assignee permissions, weekly completion history and overdue delivery tracking. Use [the acceptance matrix](test-plan.md) for these rules. The original requirements below describe Team review.
+
 [README](../README.md) · [Development and release history](sdlc.md) · [Demo](demo.md)
 
 **Baseline** — 20 December 2026, [159ff5d](https://github.com/vkeerthivikram/karya/commit/159ff5d). This retrospective PRD combines the original task-management brief with the scope delivered by this release. The acceptance checks describe expected behavior. The [evidence record](sdlc.md#verification-by-requirement) identifies which checks ran and where.

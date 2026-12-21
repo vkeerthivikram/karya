@@ -1,6 +1,8 @@
 # Bulk archive and workspace startup
 
-This report covers the first pass. See [the regression follow-up](regression-performance.md) for the latest route, interaction and archive measurements.
+[Measurement history](index.md#performance-and-regression-history) · [Related study](postgres-performance.md) · [Next study](regression-performance.md)
+
+This report covers the first pass. See [the regression follow-up](regression-performance.md) for the follow-up route, interaction and archive measurements.
 
 19 December 2026 · Local production builds · Baseline [ac85e46](https://github.com/vkeerthivikram/karya/commit/ac85e46d4af21e3daf806353c73c831abec5aceb) · [Benchmark script](../tools/benchmark.py)
 

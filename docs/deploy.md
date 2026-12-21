@@ -6,7 +6,7 @@ You need a billing account, permission to create projects and link billing, a de
 
 Terraform keeps two states. The first creates an isolated project, enables APIs and sets a budget alert. It configures the web app, hosting site, domain, email/password sign-in and authenticator. It also creates a Docker registry and empty secret containers.
 
-The second deploys the API, delivery queue, hourly recovery job and scoped identities. The Firebase CLI publishes the frontend.
+The second deploys the API, delivery queue, recovery job scheduled every minute by [Terraform](../infra/main.tf) and scoped identities. The Firebase CLI publishes the frontend.
 
 ## 1. Sign in
 

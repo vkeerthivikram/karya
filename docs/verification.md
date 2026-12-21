@@ -1,4 +1,17 @@
-# Karya · Local verification · 18 December 2026
+# Karya verification record
+
+## 21 December 2026 · Independent workflow release
+
+| Environment | What passed |
+| --- | --- |
+| Local regression | 73 Python tests, 11 client checks, browser workflows, disposable PostgreSQL and captured mail. The repaired checks covered startup, clearing Board filters and restoring the last Archive item in a 6,004-task workspace. |
+| Recovery rehearsal | Restored an encrypted production backup into isolated PostgreSQL 18. User, project, membership, task and event counts matched before and after the upgrade. Restricted reads and a rolled-back status change succeeded. |
+| [GitHub Actions](https://github.com/vkeerthivikram/karya/actions/runs/50726865008) | Acceptance, security checks, image publication, migration from `cc3d9927ad32` to `af2401100011`, Cloud Run rollout and Firebase Hosting publication passed for [c21c164](https://github.com/vkeerthivikram/karya/commit/c21c164). |
+| Hosted checks | At rollout, `karya-00007-cr2` received 100% of traffic. Both domains returned readiness, the intended project configuration, HTTP 401 for anonymous state reads and three scripts matching the local build. |
+
+Signed-in production drill-downs, real inbox delivery and live provider responses were outside this release check. See the [acceptance plan](test-plan.md) for follow-up.
+
+## 18 December 2026 · Local baseline
 
 The TypeScript and Vite build succeeded. All fifteen API tests passed. Starlette's HTTP test client issued a deprecation warning.
  The PostgreSQL smoke test applied the migrations through d8b441cf0201, exercised the production API with isolated provider adapters and verified that the database rejected event deletion. We restored an encrypted pre-upgrade snapshot into a temporary database.

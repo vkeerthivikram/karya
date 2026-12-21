@@ -1,6 +1,8 @@
 # Karya performance after the regression fixes
 
-See [the interaction and navigation follow-up](interaction-performance.md) for the latest measurements and the two drawer and status rechecks.
+[Measurement history](index.md#performance-and-regression-history) · [Related study](bulk-performance.md) · [Next study](interaction-performance.md)
+
+See [the interaction and navigation follow-up](interaction-performance.md) for subsequent measurements and the two drawer and status rechecks.
 
 19 December 2026 · [Original build ac85e46](https://github.com/vkeerthivikram/karya/commit/ac85e46d4af21e3daf806353c73c831abec5aceb) · [Benchmark](../tools/benchmark.py) · [Earlier pass](bulk-performance.md)
 

@@ -1,5 +1,7 @@
 # Karya workflow timings and regression checks
 
+[Measurement history](index.md#performance-and-regression-history) · [Related study](interaction-performance.md) · [Next study](visibility-performance.md)
+
 19 December 2026 · Local PostgreSQL 17.12 · Production React bundle · Playwright Chromium · [Benchmark](../tools/benchmark.py) · [Previous comparison](interaction-performance.md)
 
 Usable content appeared sooner at the median on all 15 routes. The sum of route medians fell from 627.3 to 509.3 ms (1.23×). At 15,000 tasks, Timeline content appeared in 49.65 ms, down from 277.95 ms (5.60×). Saving project settings took 23.5 ms, down from 234.4 ms (9.97×).

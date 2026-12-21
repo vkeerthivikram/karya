@@ -1,5 +1,7 @@
 # Publish Karya from GitHub Actions
 
+For an existing service, skip first-time provisioning. Use the [release checklist](deployment.md#subsequent-releases). Match the run SHA to main, review the production environment request and keep mail rotation off unless changing credentials.
+
 This workflow accepts only vkeerthivikram/karya and GitHub account 61373970. A fork needs its own IDs, workflow path, environment protections and cloud trust policy. Never grant someone else's repository access to your project.
 
 ## First release

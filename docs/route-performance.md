@@ -1,5 +1,7 @@
 # Dashboard, Assistant and task detail
 
+[Measurement history](index.md#performance-and-regression-history) · [Related study](visibility-performance.md) · [Release checks](verification.md)
+
 21 December 2026 · Local PostgreSQL 17.12 · Playwright Chromium · [Previous retest](visibility-performance.md) · [Harness](../tools/benchmark.py)
 
 Shared project medians improved against the working tree that started this follow-up. Dashboard fell from 50.15 to 45.65 ms, Assistant from 36.75 to 34.80 ms and task detail from 42.95 to 39.90 ms. Against [159ff5d](https://github.com/vkeerthivikram/karya/commit/159ff5d), Assistant and task detail were 0.80 and 1.40 ms faster. Dashboard was 0.30 ms slower, within the observed variation. Independent Dashboard was 0.90 ms slower than before this pass and Assistant was essentially unchanged.

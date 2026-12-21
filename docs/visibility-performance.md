@@ -1,5 +1,7 @@
 # Workspace visibility and page speed
 
+[Measurement history](index.md#performance-and-regression-history) · [Related study](workflow-performance.md) · [Next study](route-performance.md)
+
 See the [Dashboard, Assistant and task detail follow-up](route-performance.md) for the latest measurements.
 
 21 December 2026 · PostgreSQL 17.12 · Chromium · Production client · [Browser harness](../tools/benchmark.py)

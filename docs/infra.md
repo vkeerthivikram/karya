@@ -47,7 +47,7 @@ Keep both Terraform states and `.local/project-id` private and recoverable. The 
 
 The service runs in `us-central1` and can scale from zero to two instances. Each instance has one CPU, 512 MiB of memory and a limit of eight concurrent requests. Cold starts, database connections, query time and provider latency determine effective throughput. A budget alert cannot cap spending.
 
-The `karya-mail` queue permits one concurrent dispatch and one dispatch per second. A callback may process multiple rows. Long delays are split into wake-ups at most 27 days apart. The `karya-recover` job runs at minute 17 of each hour to find missed work. An outage can delay reminders. See [delivery semantics](architecture.md#what-happens-after-a-deadline).
+The `karya-mail` queue permits one concurrent dispatch and one dispatch per second. A callback may process multiple rows. Long delays are split into wake-ups at most 27 days apart. On 21 December 2026, production ran `karya-recover` at minute 17 of each hour. [Terraform](../infra/main.tf) specifies every minute. The application workflow leaves the deployed schedule alone. Review database active hours and request costs before applying that change. An outage can delay reminders. See [delivery semantics](architecture.md#what-happens-after-a-deadline).
 
 | Sensitive material | Where it belongs |
 | --- | --- |

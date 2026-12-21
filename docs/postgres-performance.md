@@ -1,6 +1,8 @@
 # Karya PostgreSQL benchmark
 
-The [latest workflow benchmarks](workflow-performance.md) cover 15 routes, committed saves and larger workspaces.
+[Measurement history](index.md#performance-and-regression-history) · [Related study](local-sweep.md) · [Next study](bulk-performance.md)
+
+The [19 December workflow benchmarks](workflow-performance.md) cover 15 routes, committed saves and larger workspaces.
 
 See the [19 December follow-up](regression-performance.md) for bulk archive, home, board interactions and a repeat of the 15-route benchmark against `ac85e46`.
 

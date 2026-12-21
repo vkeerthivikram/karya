@@ -26,6 +26,7 @@ The diagram shows how PostgreSQL handles a write. The recording uses SQLite for 
 | HTTP and types | [client.tsx](../src/client.tsx), [contracts.py](../contracts.py) | Request headers, typed response shapes and [generated types](../src/api.generated.ts) |
 | Identity and policy | [main.py](../main.py), [workstation.py](../workstation.py) | Session lookup, access checks, command routing and local authentication |
 | Reads and writes | [commands.py](../commands.py), [models.py](../models.py) | Board lanes, list windows, receipts and persistent entities |
+| Operational dashboards | [Insights.tsx](../src/Insights.tsx), [insights.py](../insights.py) | Scoped cards and paginated records share predicates. Weekly reports use completion snapshots. |
 | Supporting features | [collaboration.py](../collaboration.py), [reports.py](../reports.py) | Task discussion and reporting logic |
 | External services | [delivery.py](../delivery.py), [ai.py](../ai.py) | Reminder scheduling, transport and model adapters |
 | Schema evolution | [migrations](../migrations/versions), [provision_db.py](../provision_db.py) | Upgrade order and permissions for the runtime login |
@@ -41,8 +42,8 @@ A session normally lasts seven days. Even if the session renews, a privileged ch
 | Can a new account see project work? | Pending accounts see their status. Active accounts need project membership for ordinary project access. |
 | Who can create a project? | An administrator designates a manager. The manager creates and owns projects. |
 | Who controls membership? | Managers request additions or removals. Admins accept or reject them. A pending removal leaves access active. |
-| Who owns task changes? | Members create work. Creators can edit and reassign their items. Assignees update progress. Managers manage work in their projects. |
-| Who can split a task? | The parent creator or manager can add or detach children. A child has its own owner and due time. Nesting stops at one level. |
+| Who owns task changes? | Members create work. Creators can edit and reassign their items. Assignees update progress. Team review allows manager overrides. In independent projects, manager status alone grants no task edit rights. |
+| Who can split a task? | The parent creator can add or detach children. Team review also permits the project manager to do so. A child has its own owner and due time. Nesting stops at one level. |
 | What happens on approved removal? | The transfer updates unfinished rows, including children, increments versions and resets reminder state. Deadlines and completed history stay intact. |
 | What if the manager leaves? | A recorded admin handover transfers ownership. Suspension of an owner requires an explicit takeover. |
 
@@ -56,7 +57,9 @@ A session normally lasts seven days. Even if the session renews, a privileged ch
 
 ## What happens after a deadline
 
-`Task.wake` marks the next check. A worker scans up to 25 due IDs and rechecks each row under a lock that skips competing workers. Completed or archived work stops scheduling. Defaults in [Config](../models.py) are a warning 24 hours before the deadline, overdue reminders every 24 hours and escalation after 72 hours. Admin settings can change these values.
+`Task.wake` marks the next check. A worker scans up to 25 due IDs and rechecks each row under a lock that skips competing workers. Completed or archived work stops scheduling. In **Independent tasks**, an unfinished task qualifies only after its deadline. The scheduled notice key includes task, assignee and deadline revision. Retries reuse that key.
+
+In **Team review**, defaults in [Config](../models.py) are a warning 24 hours before the deadline, overdue reminders every 24 hours and escalation after 72 hours. Admin settings can change these values.
 
 For a Monday 10:00 deadline under those defaults, the first warning is due Sunday at 10:00. An open task becomes eligible for its first overdue notice Monday at 10:00 and escalation Thursday at 10:00. Worker availability affects actual delivery. The manager and assignee can be the same person, in which case simultaneous notices can be combined.
 

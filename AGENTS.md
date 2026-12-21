@@ -1,5 +1,13 @@
 # Karya
 
+## Working agreements
+
+- Read the [project index](docs/index.md) and inspect `git status -sb` and `git diff` before editing. Keep private drafts, local fixtures and generated recordings outside the commit.
+- Exercise **Team review** and **Independent tasks** separately. Check creation, reassignment, parent closure with an open child and explicit blockers. Keep permission checks on the server. Test an unrelated member and someone whose access was revoked.
+- For report changes, reconcile the metric with all 25-row pages, including zero results. Check the business week boundary, reopening and assignment at completion. Start with [insights.py](insights.py) and [Insights.tsx](src/Insights.tsx).
+- For reminders, use the disposable [Compose demo](docs/demo.md#defence-presentation) and Mailpit. Check recipient, deadline revision, retries and cancellation before claiming delivery. Never use real addresses for fixtures.
+- For documentation, validate relative paths and heading anchors against tracked files. Preserve dated measurements and distinguish local results from hosted checks. Keep diagram sources and exports together.
+
 Teams use Karya to assign tasks, manage project access and schedule deadline reminders. The React client calls a FastAPI backend.
 
 ## Local development
@@ -19,4 +27,4 @@ Preserve the `karya-local-store` volume and `.local/workspace`. Keep credentials
 - For board progress, animation and reduced motion, see [UI behavior](docs/ui-character.md).
 - Compare latency changes with the [interaction benchmarks](docs/interaction-performance.md).
 - For sessions, mail receipts and tracing, see [Operations](docs/operations.md).
-- Before a release, check [Infrastructure](docs/infra.md) and follow [Deployment and recovery](docs/deployment.md). A push alone does not deploy Karya.
+- Before a release, check [Infrastructure](docs/infra.md) and follow [Deployment and recovery](docs/deployment.md). A push alone does not deploy Karya. Verify the exact main SHA and review the production job before rollout. Confirm both hosts and traffic afterward. The workflow leaves Terraform and the recovery schedule unchanged.

@@ -1,5 +1,7 @@
 # Operational task management
 
+[Implementation decisions](design.md) · [FR-01 through FR-10 tests](test-plan.md) · [Release evidence](verification.md)
+
 This specification covers the independent workflow. The [earlier product record](prd.md) describes team review. Both use the same board, drawer, collaboration and accounts.
 
 ## People and acceptance criteria

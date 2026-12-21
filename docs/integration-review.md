@@ -1,5 +1,7 @@
 # Karya integration review · 18 December 2026
 
+[Measurement history](index.md#performance-and-regression-history) · [Next study](performance.md)
+
 This review used a local production build of React, Chromium, one FastAPI worker and disposable PostgreSQL. It involved no cloud services, third-party traffic, real user data or application changes.
 
 ## Findings in priority order

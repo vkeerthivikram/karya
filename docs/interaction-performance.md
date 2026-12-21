@@ -1,5 +1,7 @@
 # Karya interaction and navigation benchmarks
 
+[Measurement history](index.md#performance-and-regression-history) · [Related study](regression-performance.md) · [Next study](workflow-performance.md)
+
 See the [workspace visibility retest](visibility-performance.md) for shared and independent project timings.
 
 See the [workflow follow-up](workflow-performance.md) for the Timeline, Team and save retests against this build.

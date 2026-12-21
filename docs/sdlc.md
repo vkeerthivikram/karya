@@ -2,9 +2,9 @@
 
 [Product requirements](prd.md) · [README](../README.md) · [Release runbook](deployment.md)
 
-**18–20 December 2026 · Retrospective through [159ff5d](https://github.com/vkeerthivikram/karya/commit/159ff5d)**
+**18–21 December 2026 · Application history through [c21c164](https://github.com/vkeerthivikram/karya/commit/c21c164)**
 
-Karya went from a Python task-management brief to a hosted React and FastAPI application. The strongest end-to-end evidence is a real project membership change followed by employee work, completion and inbox delivery. The last release replaced Home for all three roles. Its deployment passed, and signed-in production checks of the new screens remain open.
+Karya went from a Python task-management brief to a hosted React and FastAPI application. The strongest end-to-end evidence is a real project membership change followed by employee work, completion and inbox delivery. The 20 December release replaced Home for all three roles. The next release added independent projects and scoped reporting. Its deployment passed, and signed-in production checks of the new screens remain open.
 
 This account combines the project handoff, Git history, test reports and release runs. The first published snapshot already contains a working system. The early decisions below reconstruct the brief and implementation without assigning an individual commit to every design step.
 
@@ -76,11 +76,15 @@ Release `159ff5d` introduced [admin controls](../src/AdminDashboard.tsx), [manag
 | R8–R9 | [Verification](verification.md), [conflict and replay checks](local-sweep.md) | Local conflict produced one winner and one rejection. Earlier hosted archive and restore preserved task data. |
 | R10 | [Astra tests](../test_astra.py), [provider boundaries](local-sweep.md#ai-boundaries) | Isolated tests plus selected hosted answers. Results depend on the provider and prompt. |
 
-## 7. Operations, recovery and remaining work
+## 7. Independent projects and delivery history · 21 December
+
+[Release c21c164](https://github.com/vkeerthivikram/karya/actions/runs/50726865008) added a project workflow choice, weekly completion snapshots and a delivery attempt log. Existing projects kept Team review. The [route retest](route-performance.md) measured local performance. The [verification record](verification.md) separates the restore rehearsal, production migration and public probes from signed-in acceptance.
+
+## 8. Operations, recovery and remaining work
 
 The [manual workflow](../.github/workflows/ci.yml) separates verification, first-image preparation and deployment. A push alone does not deploy. Operators use the [infrastructure guide](infra.md) and [release procedure](deployment.md) to check the image, database revision, grants, service traffic and client assets together.
 
-For a delivery incident, follow the task's next wake, pending job, worker callback, provider result and mailbox separately using [Operations](operations.md). For a compatible code regression, review and deploy a revert. For incompatible data changes, pause writes and workers, preserve state and validate an isolated restore before cutover. A code revert cannot undo sent mail or schema changes. The local restore exercise provides limited evidence. No production disaster recovery drill is recorded.
+For a delivery incident, follow the task's next wake, pending job, worker callback, provider result and mailbox separately using [Operations](operations.md). For a compatible code regression, review and deploy a revert. For incompatible data changes, pause writes and workers, preserve state and validate an isolated restore before cutover. A code revert cannot undo sent mail or schema changes. An isolated restore of a production backup passed. Recovery involving a live database cutover remains untested.
 
 **Next acceptance pass**
 

@@ -1,5 +1,7 @@
 # Karya local regression and performance sweep
 
+[Measurement history](index.md#performance-and-regression-history) · [Related study](performance.md) · [Next study](postgres-performance.md)
+
 18 December 2026 · Local workstation only · [Earlier measurements](performance.md)
 
 ## Scope and outcomes

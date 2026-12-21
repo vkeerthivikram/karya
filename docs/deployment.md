@@ -60,11 +60,16 @@ For the alternative privileged local release, follow [deploy.md](deploy.md). Its
 
 Skip bootstrap and foundation. After the backup drill and verification, dispatch **deploy** for the reviewed main commit. Select **rotate_mail** only for a planned key change. Confirm that the service uses the new secret and that a test message reaches an inbox you control before retiring the old key. When applying Terraform later, supply the current deployed digest to avoid accidentally restoring an older API.
 
+### Confirm the release target
+
+Compare `git rev-parse HEAD` with the remote main SHA and the run’s `headSha`. Check both acceptance and security results before approving the production job. A documentation-only promotion still rebuilds the image and runs database provisioning. Confirm the migration head and retain the previous digest and Hosting version. This workflow does not apply Terraform.
+
 ## Verify the release
 
 | Check | Expected evidence |
 | --- | --- |
 | Default Hosting site and custom domain | HTTPS works, `/api/config` returns the intended project and public web config, and anonymous `/api/state` with `X-Karya: 1` returns 401 |
+| Readiness and assets | Check `/api/ready` on both domains, compare the script files from `/login` with the release build and inspect Cloud Run traffic |
 | Direct navigation | A task URL loads the SPA, resumes after sign-in and denies a non-member |
 | First administrator | Correct Firebase UID, verified email, enrolled authenticator and access to admin settings |
 | Business workflow | [Three-profile demo](demo.md#seven-minute-walkthrough) shows approval, task and subtask ownership, refresh and transfer |

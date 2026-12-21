@@ -11,7 +11,8 @@ sequenceDiagram
     User->>UI: Select My work or Work I manage
     UI->>API: GET /api/insights with scope
     API->>DB: Count authorized work and weekly completions
-    DB-->>UI: Cards and ranges via API
+    DB-->>API: Authorized aggregates
+    API-->>UI: Cards and ranges
     User->>UI: Select metric or bar
     UI->>API: GET /api/insights with metric, range and page
     API->>DB: Same predicate, ordered rows and total
@@ -33,6 +34,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     participant Worker as delivery.dispatch
     participant Mail as SMTP or Resend
+    participant API as FastAPI
     participant Admin
     Tick->>DB: Lock due tasks, skip locked
     Tick->>DB: Insert unique pending job
@@ -48,7 +50,8 @@ sequenceDiagram
             Worker->>DB: Retry scheduled with backoff
         else Eighth failure
             Worker->>DB: Failed
-            Admin->>DB: Request retry via authenticated API
+            Admin->>API: Request retry
+            API->>DB: Check admin access and requeue eligible job
         end
     end
 ```
@@ -144,7 +147,9 @@ flowchart LR
     Demo --> Mailpit
     Tests --> Approval[Approved main release]
     Approval --> Registry[Artifact Registry digest]
-    Registry --> API[Cloud Run FastAPI]
+    Registry --> Migration[Neon migration and runtime grants]
+    Migration --> API[Cloud Run FastAPI]
+    API -. Release complete .-> Publish[Publish Hosting assets]
     Browser --> Hosting[Firebase Hosting]
     Hosting --> API
     API --> Neon[Neon PostgreSQL]

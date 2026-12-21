@@ -1,6 +1,6 @@
 # Karya
 
-Karya lets teams assign tasks and subtasks to different people, each with their own deadline. A manager requests project access for a teammate, and an administrator approves it. Karya reminds the assignee when work is overdue and escalates unresolved delays to the manager.
+Karya lets teams assign tasks and subtasks to different people, each with their own deadline. A manager requests project access for a teammate, and an administrator approves it. Team review escalates unresolved delays to the manager. Independent tasks send one scheduled overdue notice per assignee and deadline revision.
 
 [**Original MP4 (4 min 12 sec)**](docs/media/karya-tour.mp4) · [23-second preview](docs/media/karya.webm) · [Run a live demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Infrastructure](docs/infra.md) · [Deployment](docs/deployment.md)
 
@@ -29,6 +29,8 @@ In the tour, Drew joins the project, Asha splits the work and Noor closes an ove
 The MP4 includes synthetic English narration, on-screen captions and chapter markers. If the player doesn't load, open the [original MP4](docs/media/karya-tour.mp4) and download it. The [silent preview](docs/media/karya.webm) focuses on the overdue review and its effect on Analytics.
 
 Both recordings use the built React app and local API with disposable SQLite data and test accounts. They skip sign-in and MFA. The longer tour captures real reminder jobs before they leave the local system. It uses a prepared Astra response so you can see how to review a plan. Neither recording calls a live AI service or sends mail to an external inbox.
+
+[Documentation index](docs/index.md) · [Release evidence](docs/verification.md) · [Contributor guide](AGENTS.md)
 
 ## Independent tasks and reporting
 
@@ -68,6 +70,9 @@ Stop the foreground server with Ctrl+C. Docker retains the database in `karya-lo
 | Goal | Where to go | What to check |
 | --- | --- | --- |
 | Plan the day | `/dashboard`, `/my-tasks`, `/calendar` | Personal work, deadlines and upcoming commitments |
+| Review assignments and weekly completions | `/dashboard?scope=mine` | Current owner for open work, owner at completion for history |
+| Follow tasks you created | `/dashboard?scope=managed` | Compare the total with each page of matching records |
+| Investigate delivery | `/dashboard?scope=operations` | Administrators can inspect attempts, failures and worker health |
 | Compare projects | `/projects` | Projects visible to the signed-in user |
 | Move work forward | `/projects/{id}/board` | Stage, assignee, priority, due date and child progress |
 | Update a group | List | Select rows for an atomic bulk change |

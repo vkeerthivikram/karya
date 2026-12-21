@@ -26,12 +26,12 @@ Do not log Cookie, Set-Cookie or Authorization headers. The frontend never recei
 |---|---|
 | Pending user | Own pending status only |
 | Active member | View joined projects and create work there |
-| Assignee | Update assigned progress and review a parent after its children finish |
+| Assignee | Update progress. Team review gates parent completion on children. Independent tasks allow separate closure |
 | Creator | Edit, reassign and remind for own items while a member. Parent creator may detach children |
-| Project manager | Create projects. Manage work and request membership changes in owned projects |
+| Project manager | Create projects. Request membership changes. Independent projects require a task relationship for edits |
 | Admin | Approve users and membership, manage settings and take temporary ownership through recorded handover |
 
-Account approval and project membership are separate. Only admins can complete a manager handover. When suspending a manager from Users, confirm the transfer to the acting administrator. Karya blocks suspension until the administrator takes over the manager's projects. Add the designated successor as an approved member, then transfer management. The outgoing owner leaves that project. Membership remains active until removal is approved. Only the parent creator or project manager can add or detach a subtask. The bootstrap admin is selected by an exact pre-provisioned Firebase UID.
+Account approval and project membership are separate. Only admins can complete a manager handover. When suspending a manager from Users, confirm the transfer to the acting administrator. Karya blocks suspension until the administrator takes over the manager's projects. Add the designated successor as an approved member, then transfer management. The outgoing owner leaves that project. Membership remains active until removal is approved. The parent creator can add or detach a subtask. Team review also allows the project manager to do so. The bootstrap admin is selected by an exact pre-provisioned Firebase UID.
 
 ## Provisioning checklist
 
@@ -51,10 +51,12 @@ Restore data into a new branch, compare tasks, ownership and delivery history, t
 
 ## Verification and remaining risks
 
+See [21 December verification](verification.md) for production results. The following local checks describe the earlier baseline.
+
 - The local build passed TypeScript, Vite, 15 API tests, Terraform validation, a Docker build, and a browser walkthrough at desktop and mobile widths. PostgreSQL 17 accepted the migration and a backup restored into a second disposable database. The production API smoke test mocked Firebase, Resend, queue dispatch, secrets and four model providers. npm audit and pip-audit reported no known issues at test time.
 - The local run did not verify real accounts, both MFA flows, billing headroom, DNS and TLS, Secret Manager IAM, Neon pooling, queue retries during outages, cloud restore, email delivery, provider responses, CI execution and real-world load. No external security audit or certification has occurred.
 - The AI cap limits requests. Costs depend on token usage and model prices. The assistant sends up to 250 unarchived tasks ordered by deadline, plus project workload counts and the user's prompt. Use a provider budget and approve the processing terms for employee data. Model output is advisory.
-- The application records changes and applies basic rate limits. A PostgreSQL trigger rejects updates, deletes and truncation of activity records. A privileged database owner can disable triggers, so this is not an independent forensic record. Add central abuse protection, secret scanning, tamper-resistant audit export and alerts before broader use. Validate the custom provider network policy against DNS changes and isolate outbound traffic.
+- The application records changes and applies basic rate limits. A PostgreSQL trigger rejects updates, deletes and truncation of activity records. A privileged database owner can disable triggers, so this is not an independent forensic record. Keep the [CI secret scan](../.github/workflows/security.yml) enabled. Add central abuse protection, tamper-resistant audit export and alerts before broader use. Validate the custom provider network policy against DNS changes and isolate outbound traffic.
 - Board lanes load 32 cards at a time, ordered by rank and ID. Lists load 50 rows per page. Timeline and Archive start with 128 rows. Dashboard and Analytics load summaries plus up to 128 rows per deadline list and links for risks or recent activity. Calendar starts with up to 64 tasks per visible day. Later windows recheck access and revision. Opening a task can load its full description, related tasks and discussion on demand.
 - Filtered project views can narrow the catalog by title, task ID, labels, custom fields, assignee and priority. The browser applies the final literal match. Catalog batches use up to 2,000 tasks on every page. Older compact requests default to 500 and full requests to 150. Quick Open returns up to 60 matching tasks. Search results and editor choices are scoped to the signed-in user.
 - After an API command, the workstation client rechecks the session before fetching updates. A 30-second fallback catches missed changes. Offline displays cannot be remotely erased. See [workflow timings and verification](workflow-performance.md) and [failure tests](performance.md#failure-paths).

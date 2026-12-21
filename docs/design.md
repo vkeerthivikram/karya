@@ -1,5 +1,7 @@
 # Dashboard and delivery design
 
+For a weekly count that differs from Home, compare the selected business week, assignment at completion and current membership. Follow [the request sequence](diagrams/brief.md#drill-down-and-update) and use [FR-07](test-plan.md) to reproduce boundary cases.
+
 [Product specification](operational-requirements.md) · [Diagrams](diagrams/brief.md) · [Architecture](architecture.md) · [Operations](operations.md) · [Acceptance plan](test-plan.md)
 
 ## Decisions
