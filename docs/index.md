@@ -4,6 +4,8 @@
 
 Start with the [local setup](../README.md#try-it-locally) or [contributor guide](../AGENTS.md). For the December production rollout, see [verification](verification.md) and [release history](sdlc.md).
 
+[Explore all 66 workflows and editable Excalidraw diagrams](flows.md)
+
 ## Choose a workflow
 
 | Decision | Team review | Independent tasks |

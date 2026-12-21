@@ -6,7 +6,7 @@ Each task and subtask in Karya has its own assignee and deadline. When someone l
 
 https://github.com/user-attachments/assets/bbc5fb4d-49ad-4e7b-8f1c-a17a3e789891
 
-[Full-resolution MP4 (7:47 · 27.6 MB)](docs/media/karya-full-tour.mp4) · [Tour chapters](docs/demo.md#tour-chapters) · [Try the sample board](docs/demo.md#rehearse-with-sample-data) · [Browse the docs](docs/index.md)
+[Full-resolution MP4 (7:47 · 27.6 MB)](docs/media/karya-full-tour.mp4) · [Tour chapters](docs/demo.md#tour-chapters) · [Try the sample board](docs/demo.md#rehearse-with-sample-data) · [Workflow diagrams](docs/flows.md) · [Browse the docs](docs/index.md)
 
 Ravi finishes his slides while Noor's research is overdue. In a second project, Noor reviews the release notes and hands off the last launch task. The tour uses test accounts, local email capture and a prepared AI response.
 
