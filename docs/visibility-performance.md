@@ -4,9 +4,11 @@
 
 See the [Dashboard, Assistant and task detail follow-up](route-performance.md) for the latest measurements.
 
-21 December 2026 · PostgreSQL 17.12 · Chromium · Production client · [Browser harness](../tools/benchmark.py)
+21 December 2026 · PostgreSQL 17.12 · Chromium · Production client · [Benchmark script](../tools/benchmark.py)
 
-Shared projects took **14.5% less time** than the working tree immediately before this fix. All 15 route medians improved. Compared with [159ff5d](https://github.com/vkeerthivikram/karya/commit/159ff5d), the total was 2.9% lower. Dashboard, Assistant and task detail were still 1.10, 0.25 and 0.40 ms slower respectively. The server portion of the shared reads was also slightly higher than at that commit.
+Shared projects took **14.5% less time** than the working tree immediately before this fix. All 15 route medians improved.
+
+Compared with [159ff5d](https://github.com/vkeerthivikram/karya/commit/159ff5d), the total was 2.9% lower. Dashboard, Assistant and task detail were still 1.10, 0.25 and 0.40 ms slower respectively. The server portion of the shared reads was also slightly higher than at that commit.
 
 Independent projects took **6.4% less time** than before the fix. Analytics was 0.40 ms slower. The older release lacked equivalent privacy controls, so it has no independent-project column.
 
@@ -36,12 +38,20 @@ The totals give each route equal weight. Server times through response headers o
 
 ## Method and limits
 
-Each build used 1,500 synthetic tasks, a disposable local PostgreSQL database and the same browser harness. Run `python -m tools.benchmark --visits 5` in a configured local benchmark workspace. The harness skips a warm-up pass. For the independent fixture, set the benchmark project's details to `{"independent": true}` when seeding. The signed-in manager created and owns every benchmark task. Mixed-reader privacy was tested separately in [verify_postgres.py](../verify_postgres.py).
+Each build used 1,500 synthetic tasks, a disposable local PostgreSQL database and the same browser test. Run `.venv/bin/python -m tools.benchmark --visits 5` after [benchmark setup](performance.md#how-to-reproduce). The script excludes the warm-up pass from the timings.
 
-Each round ran shared builds in order of release, before, after, after, before, release. Independent builds ran before, after, after, before. The second round followed the poll fix. Both rounds used the same page code. The table pools 20 timed samples per route per column, 1,500 visits in total. The two shared after totals were 498.55 and 483.25 ms against 501.25 and 507.25 ms for the release. Small differences can fall within run-to-run variation. These results exclude sign-in, writes, deployment latency, cold starts and live providers.
+The script has no independent-mode switch. To reproduce the independent columns, create a separate disposable fixture and set the benchmark project's details to `{"independent": true}` at creation.
+
+The signed-in manager created and owns every benchmark task. Mixed-reader privacy was tested separately in [verify_postgres.py](../verify_postgres.py).
+
+Each round ran shared builds in order of release, before, after, after, before, release. Independent builds ran before, after, after, before. The second round followed the poll fix. Both rounds used the same page code.
+
+The table pools 20 timed samples per route per column, 1,500 visits in total. After the change, the two shared runs totaled 498.55 and 483.25 ms against 501.25 and 507.25 ms for the release. Small differences can fall within run-to-run variation. These results exclude sign-in, writes, deployment latency, cold starts and live providers.
 
 ## Access checks and validation
 
-The PostgreSQL state read checks active memberships in the same repeatable-read snapshot as the data. Only shared-only memberships can use stored totals directly. A session renewal ends that snapshot and restores full filtering. Independent projects reuse SQL statement structures and bind each reader separately. No workspace responses are cached across users. The browser starts the matching state request early and loads dashboard styles with the initial stylesheet.
+The PostgreSQL state read checks active memberships in the same repeatable-read snapshot as the data. The server can use stored totals directly only when all active memberships are in shared projects. A session renewal ends that snapshot and restores full filtering.
+
+Independent projects reuse SQL statement structures and bind each reader separately. No workspace responses are cached across users. The browser starts the matching state request early and loads dashboard styles with the initial stylesheet.
 
 Tests covered privacy changes, alternating readers, renewal during a policy change and hidden events. Before the poll fix a hidden edit advanced the viewer's poll revision to 1313 while their workspace remained at 1310. After the fix, each reader's poll matched their visible workspace. The production build, 73 Python tests, 10 client checks, PostgreSQL suite, responsive and reduced-motion browser checks, and disposable Compose sign-in, dashboard and Mailpit checks passed.

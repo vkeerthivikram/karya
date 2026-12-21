@@ -12,7 +12,9 @@ The app fell short of the 100× target. At 1,500 tasks, the [15-route comparison
 
 ## Bulk archive and home
 
-The table reports median times in milliseconds. Each build used three fresh databases per project size. Each trial started with a manager, one project, three stages, 200-character descriptions and no task dependencies. The 1,500-task case matches the existing project size. The 15,000-task case tests how the same operations scale at ten times that size.
+Times are medians in milliseconds. Each build used three fresh databases per project size. Each trial started with a manager, one project, three stages, 200-character descriptions and no task dependencies.
+
+The 1,500-task case matches the existing project size. The 15,000-task case tests how the same operations scale at ten times that size.
 
 | Operation | Project tasks | Baseline samples | Updated samples | Before | After | Speedup |
 |---|---:|---|---|---:|---:|---:|
@@ -32,7 +34,11 @@ The table reports median times in milliseconds. Each build used three fresh data
 
 ## Direct visits and interactions
 
-Each build ran twice with three trials per run. Medians pool all six samples for each build. The first 15 rows form the comparison. Visits use the existing view readiness checks and two animation frames. The task visit opens the drawer. At 60 Hz, even a single frame takes about 16.7 ms. A 100× gain on this route comparison would require an average of 0.99 ms per visit, below the measurement's frame waits. The dependency edit starts at submission, after opening the editor and selecting a prerequisite in a 1,498-link chain.
+Each build ran twice with three trials per run. Medians pool all six samples for each build. The first 15 rows form the comparison. Visits use the existing view readiness checks and two animation frames. The task visit opens the drawer.
+
+At 60 Hz, even a single frame takes about 16.7 ms. A 100× gain on this route comparison would require an average of 0.99 ms per visit, below the measurement's frame waits.
+
+The dependency edit starts at submission, after opening the editor and selecting a prerequisite in a 1,498-link chain.
 
 | Route or interaction | Baseline samples | Updated samples | Before | After | Speedup |
 |---|---|---|---:|---:|---:|
@@ -74,7 +80,9 @@ Five local clients sharing one account completed 557 baseline and 521 updated bo
 
 ## Reproduce
 
-Follow [local setup](performance.md#how-to-reproduce) and use the same updated `tools/benchmark.py` on each checkout. Run from each project root with Karya's local PostgreSQL container running. These commands create and drop disposable databases. Keep the regular workspace and hosted credentials out of the test fixtures.
+Follow [local setup](performance.md#how-to-reproduce) and use the same updated `tools/benchmark.py` on each checkout. Run from each project root with `karya-local-postgres` running on port 55498. The benchmark script reads the matching local connection file and starts a separate server on port 8193. The Compose demo on port 55571 cannot substitute for the workstation database.
+
+These commands create and drop disposable databases. Keep the regular workspace and hosted credentials out of the test fixtures.
 
 ```sh
 npm run build

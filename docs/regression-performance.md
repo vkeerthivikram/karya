@@ -6,9 +6,11 @@ See [the interaction and navigation follow-up](interaction-performance.md) for s
 
 19 December 2026 · [Original build ac85e46](https://github.com/vkeerthivikram/karya/commit/ac85e46d4af21e3daf806353c73c831abec5aceb) · [Benchmark](../tools/benchmark.py) · [Earlier pass](bulk-performance.md)
 
-All 15 routes loaded faster on a 1,500-task project. The sum of medians fell from 1,501.5 to 961.5 ms, a **1.56×** speedup. The same routes totaled 1,041.5 ms before the List index. This spread includes normal run-to-run variation. The [earlier pass](bulk-performance.md) recorded a drop from 1,484.5 to 1,457.5 ms. This retest used fresh runs of both builds and weighted each direct visit equally. It excludes login and hosted network time.
+All 15 routes loaded faster on a 1,500-task project. The sum of medians fell from 1,501.5 to 961.5 ms, a **1.56×** speedup. The same routes totaled 1,041.5 ms before the List index. This spread includes normal run-to-run variation.
 
-The app missed the overall target. A 100× improvement on this benchmark would allow 15.015 ms total, or 1.00 ms per visit. The existing measurement includes two animation-frame callbacks. At 60 Hz the interval between successive frames alone is about 16.7 ms. The timer alone rules out that target at this refresh rate.
+The [earlier pass](bulk-performance.md) recorded a drop from 1,484.5 to 1,457.5 ms. This retest used fresh runs of both builds and weighted each direct visit equally. It excludes login and hosted network time.
+
+The app missed the overall target. A 100× improvement on this benchmark would allow 15.015 ms total, or 1.00 ms per visit. The timer waits for two animation-frame callbacks. At 60 Hz, the gap between them alone takes about 16.7 ms, longer than the entire target.
 
 The archive API exceeded 100× on a large project. Archiving 100 tasks through the API at 15,000 tasks took 58.6 ms instead of 12,871.8 ms (219.66×).
 
@@ -131,12 +133,14 @@ Five local clients shared one account. Each waited 100 ms between reads during e
 - The browser preloads the UI while a small entry starts configuration and state reads. Hashed assets can be cached across visits. HTML and authenticated API responses stay private on the workstation. The initial JavaScript grew from 137.51 to 140.31 kB gzip across two files. Cloud login remains deferred.
 - PostgreSQL groups workspace metadata and board reads. List and My tasks fetch 50 rows with global counts. Filtered searches still use the complete authorized catalog, as do editors that need relationships and templates. Team loads counts, Archive selects archived rows, and the activity feed resolves only referenced tasks.
 - Bulk archive and trash validate under ordered locks, then update the selected IDs together. Project writers serialize without blocking foreign-key checks from reminder workers. The local server collects import-time garbage at startup. A diagnostic trace caught a 44–51 ms collection during early writes. This moves work to process startup, outside the browser timer. It does not disable garbage collection or change the hosted service's collector.
-- Use the [benchmark setup and commands](bulk-performance.md#reproduce) for both checkouts. Copy the same updated benchmark script into the original checkout. For the pre-index result, run the optimized code on migration `d8b441cf0201` in a disposable database. The benchmark defaults to upgrading to `head`, so omit the new migration file from the temporary pre-index checkout. Also run the following once per build for the diagnostic table.
+- Use the [benchmark setup and commands](bulk-performance.md#reproduce) for both checkouts. Copy the same updated benchmark script into the original checkout.
+- The historical pre-index comparison used `d8b441cf0201` in a disposable checkout and database. The current benchmark upgrades to `head` and expects the reporting schema. To repeat the older comparison, use its matching historical source and migration chain in isolation. Keep the current migration files intact.
+- Run the following once per build for the diagnostic table.
 
 ```sh
 PYTHONPATH=. .venv/bin/python tools/benchmark.py --profile 12
 ```
 
-All builds used the same timing code. The original ran first, followed by the pre-index and indexed builds. The harness now waits for a fresh TOTP window when less than one second remains during setup. An exploratory run hit an HTTP 401 during sign-in before any timed actions. Authentication rules and the timeouts for measured actions are unchanged.
+All builds used the same timing code. The original ran first, followed by the pre-index and indexed builds. The benchmark now waits for a fresh TOTP window when less than one second remains during setup. An exploratory run hit an HTTP 401 during sign-in before any timed actions. Authentication rules and the timeouts for measured actions are unchanged.
 
 The local environment used PostgreSQL 17.12, one server worker and headless Chromium. Each project had three initial stages and 200-character descriptions. The runs exclude live providers, hosted Firebase, Cloud Run and Neon, sustained multi-account load and the time to start the server. No production change was made.

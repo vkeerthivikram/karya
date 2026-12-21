@@ -2,7 +2,7 @@
 
 [Implementation decisions](design.md) · [FR-01 through FR-10 tests](test-plan.md) · [Release evidence](verification.md)
 
-This specification covers the independent workflow. The [earlier product record](prd.md) describes team review. Both use the same board, drawer, collaboration and accounts.
+The task rules below cover **Independent tasks**. The dashboard reports and Delivery desk support both workflows. The [earlier product record](prd.md) describes **Team review**. Both use the same board, drawer, collaboration and accounts.
 
 ## People and acceptance criteria
 
@@ -21,11 +21,14 @@ This specification covers the independent workflow. The [earlier product record]
 
 ## Dashboard definitions
 
-- **My work** uses current assignment for current tasks and assignment at completion for history. **Work I manage** uses task creator. Both require active project membership and exclude archived work. A parent and its children are distinct records.
-- **Completed** means currently Done. **Completed this week** uses Monday midnight through the following Monday, end exclusive. Each of six bars represents one business week. The business timezone defaults to Asia/Kolkata. Due-date filters include both calendar dates. Overdue means incomplete and due strictly before the current instant. Next 7 days covers the rolling 168 hours starting at the reported instant.
-- **Delivery desk** shows active accounts and job states. Seven daily bars count attempt outcomes including retries. These are attempts, so repeated failures may appear on multiple days. Sent means transport acceptance. A worker check older than five minutes is flagged.
+- **My work** uses current assignment for current tasks and assignment at completion for history. **Work I manage** counts tasks you created. Both require active project membership and exclude archived work. A parent and its children are distinct records. A weekly row shows the current status and assignee, even when the recorded assignee at completion was different.
+- **Completed** means currently Done. **Completed this week** counts completions from midnight on Monday up to, but excluding, midnight the following Monday. Each of six bars represents one business week. The business timezone defaults to Asia/Kolkata.
+- Due-date filters include both calendar dates. Overdue means incomplete and due strictly before the current instant. Next 7 days covers the rolling 168 hours starting at the reported instant.
+- **Delivery desk** shows active accounts and job states. Each of the seven daily bars counts every attempt, including retries. One message can appear on several days. Sent means transport acceptance. The desk flags worker checks older than five minutes.
 - **Home** retains the team overview, personal planner or admin review queue. Recent activity on Home counts events and is intentionally distinct from weekly reports.
 
 ## Scope decisions
 
-Approved project membership grants shared board visibility. Someone outside the project cannot open its tasks even by ID. The independent workflow restricts edits to relationships with the work. It does not make tasks private from fellow project members. Removing access transfers open assignments to the manager. Team review remains the default for compatibility, with review gates, escalation and recurring notices. The [demo](demo.md) explicitly selects independent behavior.
+Team review gives active members a shared board. In an independent project, a member sees tasks they created or currently own. The server applies that rule separately to each subtask. A child may carry a parent ID even when the parent's title and details are unavailable. Managers and administrators need the same task relationship to see those details. See [read filtering](../visibility.py) and the [cross-assignment test](../tests/test_delivery_brief.py).
+
+Removing access transfers open assignments to the manager. Team review remains the default for compatibility, with review gates, escalation and recurring notices. The [briefing](demo.md#defence-presentation) uses independent tasks. The [launch rehearsal](demo.md#seven-minute-walkthrough) uses Team review.

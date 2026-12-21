@@ -4,7 +4,7 @@
 
 19 December 2026 · Local PostgreSQL 17.12 · Production React bundle · Playwright Chromium · [Benchmark](../tools/benchmark.py) · [Previous comparison](interaction-performance.md)
 
-Usable content appeared sooner at the median on all 15 routes. The sum of route medians fell from 627.3 to 509.3 ms (1.23×). At 15,000 tasks, Timeline content appeared in 49.65 ms, down from 277.95 ms (5.60×). Saving project settings took 23.5 ms, down from 234.4 ms (9.97×).
+Median time to usable content fell on all 15 routes. The sum of route medians fell from 627.3 to 509.3 ms (1.23×). At 15,000 tasks, Timeline content appeared in 49.65 ms, down from 277.95 ms (5.60×). Saving project settings took 23.5 ms, down from 234.4 ms (9.97×).
 
 All five actions that slowed down in the previous report had lower medians on the matched retest. The slowest archive operation took longer at both batch sizes. The 300-task Board API also took longer.
 
@@ -22,7 +22,7 @@ These five actions took longer in the [earlier report](interaction-performance.m
 
 The independent check measured when content appeared. Timeline fell from 54 to 37.05 ms and Team from 29.45 to 25.85 ms. The save tests verify the result in the browser, API or database. A dependency edit went from 17 SQL statements to 7. The two archive tests went from 12 to 9 and 10 to 8, respectively.
 
-At 12 trials the nearest-rank archive p95 is the single slowest observation per build. In one of the slower 50-task trials, the server took 173.93 ms of the 223.5 ms total. Two separate 100-task trials took 124.2 and 122.9 ms, beyond the earlier maximum of 68.7 ms. All samples are included. The data cannot establish whether these spikes recur under production load.
+At 12 trials the nearest-rank archive p95 is the single slowest observation per build. In one of the slower 50-task trials, the server took 173.93 ms of the 223.5 ms total. Two separate 100-task trials took 124.2 and 122.9 ms, beyond the earlier maximum of 68.7 ms. We included every sample. We don't know how often these spikes occur in production.
 
 ### Follow-up: bulk archive with wide task descriptions
 
@@ -50,11 +50,19 @@ To reproduce, run migrations into a new loopback database named `perf_archive`, 
 * The browser keeps drafts and their original versions during background updates. Compatible saves merge confirmed fields, titles and counts. Opening an editor uses project titles and any needed templates. A complete Board can filter locally. Partial boards, Quick Open and off-page tasks still use authorized reads.
 * Dashboard, Calendar, Analytics, Archive and the assistant request narrower data. Day windows use local midnight boundaries. The client checks for time-driven changes on resume even if there was no new activity.
 
-We excluded early timings because the scratch checkout let Tailwind scan development dependencies. Rebuilding the unchanged reference with normal Git exclusions produced 51,316 bytes of CSS. The updated build scans only the UI and produces 51,345 bytes. At gzip level 6 the initial JavaScript and stylesheet grew from a combined 152,406 to 154,245 bytes, excluding fonts and sign-in code. At phone and desktop widths, limiting the scan left geometry and computed styles unchanged in 35 checks covering all routes, Quick Open, the editor and sign-in.
+We excluded early timings because the scratch checkout let Tailwind scan development dependencies. Rebuilding the unchanged reference with normal Git exclusions produced 51,316 bytes of CSS. The updated build scans only the UI and produces 51,345 bytes.
+
+At gzip level 6 the initial JavaScript and stylesheet grew from a combined 152,406 to 154,245 bytes, excluding fonts and sign-in code.
+
+At phone and desktop widths, limiting the scan left geometry and computed styles unchanged in 35 checks covering all routes, Quick Open, the editor and sign-in.
 
 ## Direct visits at 1,500 tasks
 
-Each arrow goes from the previous build to the updated one. The table compares medians and 95th percentiles in milliseconds alongside decoded API bytes. The baseline was the working tree saved immediately after the [interaction work](interaction-performance.md), including changes beyond `ac85e46`. We alternated builds for 96 completed local runs. We discarded an interrupted editor run and repeated it on a fresh database. Each pair starts with separate databases, the same fixture and the migrations for that build. Earlier numbers were collected separately and differ from this retest.
+Each arrow goes from the previous build to the updated one. The table compares medians and 95th percentiles in milliseconds alongside decoded API bytes.
+
+The baseline was the working tree saved immediately after the [interaction work](interaction-performance.md), including changes beyond `ac85e46`.
+
+We alternated builds for 96 completed local runs. We discarded an interrupted editor run and repeated it on a fresh database. Each pair starts with separate databases, the same fixture and the migrations for that build. Earlier numbers were collected separately and differ from this retest.
 
 * The original visit timer waits for a card or the route heading and then two animation frame callbacks. There are 24 samples per route per build, three from each of eight fresh databases. The sum of route medians fell from **862.5 to 767.5 ms (1.12×)**.
 * The independent content observer requires usable content such as a Timeline task, a Team member and the project settings control, 50 List rows, or the correct task title and enabled status control. Four fresh databases contributed 12 visits each after one excluded round. The sum of content medians fell from **627.3 to 509.3 ms (1.23×)**. The second frame after content fell from **878 to 731.75 ms (1.20×)**. These are separate runs. An animation frame callback is an estimate of display timing.
@@ -219,11 +227,19 @@ Additional local checks covered a restricted runtime role, 96 concurrent writes 
 
 With 500 projects, the last directory and sidebar links both supported Enter, browser Back and Ctrl-click in Chromium. Each Ctrl-click opened one new tab and kept the directory in the original tab. The same project opened at phone width.
 
-Use the [migration and grants procedure](operations.md) before running this code against an older installation. Back up and test a restore. Allow time for the JSONB table rewrite and index builds. Upgrade through `cc3d9927ad32`, then rerun `provision_db.py` for the runtime privileges. The stage-total triggers run as the writer. The local comparison does not measure hosted latency, sign-in speed, live mail or AI providers, cold starts, full admin workflows or sustained multi-user production load.
+Use the [migration and grants procedure](operations.md) before running this code against an older installation. Back up and test a restore. Allow time for the JSONB table rewrite and index builds.
+
+The 19 December build used `cc3d9927ad32`. For the current checkout follow [database preparation](deployment.md#before-any-database-change) through `af2401100011`, including grants for completion history and delivery attempts. The stage-total triggers run as the writer.
+
+The local comparison does not measure hosted latency, sign-in speed, live mail or AI providers, cold starts, full admin workflows or sustained multi-user production load.
 
 ## Reproduction
 
-Use the [local setup](performance.md#how-to-reproduce), install the load-test environment and build each checkout. The harness creates and drops its own databases on the loopback stack. Run one instance at a time. Alternate versions in both orders with the same scenario and compare every sample. The benchmark and browser server are identical for both builds. The previous working tree had no commit of its own. The local reference archive `.local/workflow-reference-2026-12-19.tar.gz` contains its source, build assets and the common benchmark tools. SHA-256 is `aebcaa517f4dc6ad6f0efc71253cd5c9a7069c881a7f620e3b52175e87e4b5b6`. The archive and numeric logs stay outside Git.
+Use the [local setup](performance.md#how-to-reproduce), install the load-test environment and build each checkout. The 15-route sample predates the weekly and delivery views. Use [the acceptance checks](test-plan.md) to assess those workflows separately.
+
+The benchmark creates and drops its own databases on the loopback stack. Run one instance at a time. Alternate versions in both orders with the same scenario and compare every sample. The benchmark and browser server are identical for both builds.
+
+The previous working tree had no commit of its own. The local reference archive `.local/workflow-reference-2026-12-19.tar.gz` contains its source, build assets and the common benchmark tools. SHA-256 is `aebcaa517f4dc6ad6f0efc71253cd5c9a7069c881a7f620e3b52175e87e4b5b6`. The archive and numeric logs stay outside Git.
 
 ```sh
 node tools/test-validation.mjs

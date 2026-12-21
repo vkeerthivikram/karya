@@ -22,7 +22,7 @@ Use this runbook to choose a release path. The [Karya workflow](../.github/workf
 
 1. Record the target Google project, Neon database and branch, current Alembic revision, deployed Cloud Run image digest, Hosting release and candidate Git commit. Confirm that the frontend and API can both work with the intermediate schema.
 2. Make a protected database backup and restore it to an isolated target. Compare user, project, membership, task and event counts. Keep mail and worker callbacks disconnected from restored data. Record the recovery point and the operator responsible for restoration.
-3. Run `.venv/bin/alembic heads` in the checkout. This checkout has one migration head, `af2401100011`. Rehearse the upgrade on the restored copy. Check legacy task details, especially integer ranges for `blocked` and `start`. Allow for JSONB conversion, table locks, new indexes, disk use and stage-total initialization on older deployments.
+3. Run `.venv/bin/alembic heads` and confirm it lists a single head, `af2401100011`. Rehearse the upgrade on the restored copy. Check legacy task details, especially integer ranges for `blocked` and `start`. Allow for JSONB conversion, table locks, new indexes, disk use and stage-total initialization on older deployments.
 4. Verify grants as the runtime role, including stage totals, notes, receipts, sessions, completions, mail jobs, mail attempts and sequences. Read a task, then change its status. See [provision_db.py](../provision_db.py) and [migration notes](operations.md).
 5. Run **verify** and inspect the results. The workflow checks the client build, validations, dependency audits, Python tests, generated types, disposable PostgreSQL, container import and both Terraform roots. These checks cannot verify hosted account enrollment or external delivery.
 
@@ -49,7 +49,7 @@ The configuration names the upstream owner, repository, domain and sender. Befor
    ```
 
 3. Preserve the private state described in [Infrastructure](infra.md). Apply the DNS records. Configure Firebase email/password, TOTP and Google sign-in, verify authorized domains and create the bootstrap administrator in Firebase Authentication. Record the exact Firebase UID privately. Local accounts do not transfer.
-4. Protect the GitHub **production** environment with review and a main-only deployment rule. Set variables `PROJECT`, `WIF_PROVIDER` and `DEPLOYER` from the launcher output. Store the direct, unpooled `NEON_MIGRATION_URL` and sending-only `RESEND_KEY` as environment secrets. See the [owner-specific setup](github.md).
+4. Protect the GitHub **production** environment by requiring review and limiting deployments to main. Set variables `PROJECT`, `WIF_PROVIDER` and `DEPLOYER` from the launcher output. Store the direct, unpooled `NEON_MIGRATION_URL` and sending-only `RESEND_KEY` as environment secrets. See the [owner-specific setup](github.md).
 5. Dispatch **prepare** from [Karya Actions](https://github.com/vkeerthivikram/karya/actions/workflows/ci.yml). Review the commit and approve the production job. Copy the full image URI ending in `@sha256:<digest>` from the summary.
 6. Run `./karya foundation`. Enter the verified UID and full prepared URI. Review resource names, region, identities, public invocation and callback audience. This step makes the API reachable.
 7. Confirm main still points to the reviewed commit, then run **deploy**. Record the actual deployed digest from this run because the workflow builds again. Complete the checks below.
@@ -58,11 +58,17 @@ For the alternative privileged local release, follow [deploy.md](deploy.md). Its
 
 ## Subsequent releases
 
-Skip bootstrap and foundation. After the backup drill and verification, dispatch **deploy** for the reviewed main commit. Select **rotate_mail** only for a planned key change. Confirm that the service uses the new secret and that a test message reaches an inbox you control before retiring the old key. When applying Terraform later, supply the current deployed digest to avoid accidentally restoring an older API.
+Skip bootstrap and foundation. After the backup drill and verification, dispatch **deploy** for the reviewed main commit.
+
+Select **rotate_mail** only for a planned key change. Confirm that the service uses the new secret and that a test message reaches an inbox you control before retiring the old key.
+
+When you next run Terraform, supply the deployed digest so you don't restore an older API by mistake.
 
 ### Confirm the release target
 
-Compare `git rev-parse HEAD` with the remote main SHA and the run’s `headSha`. Check both acceptance and security results before approving the production job. A documentation-only promotion still rebuilds the image and runs database provisioning. Confirm the migration head and retain the previous digest and Hosting version. This workflow does not apply Terraform.
+Compare `git rev-parse HEAD` with the remote main SHA and the run's `headSha`. Check both acceptance and security results before approving the production job.
+
+Even a documentation-only release still rebuilds the image and runs database provisioning. Confirm the migration head and retain the previous digest and Hosting version. This workflow does not apply Terraform.
 
 ## Verify the release
 
@@ -73,10 +79,11 @@ Compare `git rev-parse HEAD` with the remote main SHA and the run’s `headSha`.
 | Direct navigation | A task URL loads the SPA, resumes after sign-in and denies a non-member |
 | First administrator | Correct Firebase UID, verified email, enrolled authenticator and access to admin settings |
 | Business workflow | [Three-profile demo](demo.md#seven-minute-walkthrough) shows approval, task and subtask ownership, refresh and transfer |
-| Mail and worker | Controlled overdue and escalation evidence, correct recipients, no unexpected repeats and successful worker authentication |
+| Independent workflow | Repeat the [briefing](demo.md#defence-presentation) with controlled accounts. Check separate closure, a hidden parent, weekly completions and one scheduled overdue notice per assignee and deadline revision. |
+| Team review and delivery | Verify parent sign-off, recurring overdue notices and manager escalation. Compare [worker and job history](operations.md#delivery-and-recovery) with a controlled mailbox. |
 | Optional Astra | Approved sample input, expected provider, review before applying and provider spending controls |
 
-The workflow probes the default Hosting site. Run `./karya verify` when custom DNS and TLS are ready. Record authenticated and delivery checks separately. Keep private IDs, keys, cookies and unredacted inbox screenshots out of release notes.
+The workflow probes readiness, configuration and anonymous denial on the default Hosting site. These checks do not exercise authenticated dashboards, the worker or external delivery. Run `./karya verify` when custom DNS and TLS are ready. Record authenticated and delivery checks separately. Keep private IDs, keys, cookies and unredacted inbox screenshots out of release notes.
 
 ## Failure and recovery
 

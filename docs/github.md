@@ -17,7 +17,7 @@ This workflow accepts only vkeerthivikram/karya and GitHub account 61373970. A f
 
    Review the Terraform plan before approval. Back up both local state directories and .local/project-id privately. Select a monthly budget of 2 for USD or the desired amount in the billing currency. Alerts do not stop spending. The bootstrap provisions a dedicated project, the registry, Firebase and the GitHub OpenID Connect trust. Google may take a few minutes to propagate permissions.
 
-2. In [production settings](https://github.com/vkeerthivikram/karya/settings/environments), open **production**. Keep the reviewer set to vkeerthivikram and the branch restricted to main. Self-review must stay enabled for this single-owner workflow. Keep only the owner as a writer. Under **Environment variables** enter the three values printed by the last command.
+2. In [production settings](https://github.com/vkeerthivikram/karya/settings/environments), open **production**. Restrict deployments to main. Keep vkeerthivikram as the reviewer and sole writer. Leave self-review enabled so the owner can approve releases. Under **Environment variables** enter the three values printed by the last command.
 
    | Variable | Meaning |
    |---|---|
@@ -32,13 +32,23 @@ This workflow accepts only vkeerthivikram/karya and GitHub account 61373970. A f
    | NEON_MIGRATION_URL | Direct, unpooled PostgreSQL connection URL for a dedicated empty Neon database. Its role must be able to create a restricted runtime login. Keep this available for migrations on every release. |
    | RESEND_KEY | Sending-only API key for the verified krya-mail.vkvikram.com domain. Used during prepare and when rotating mail credentials. |
 
-3. In [Firebase](https://console.firebase.google.com/), verify email/password and TOTP authentication and configure Google sign-in. Create your initial administrator using Authentication → Users and keep its Firebase UID for step 5. Production identities are separate from local accounts. Apply the DNS records from `./karya dns` for karya.vkvikram.com. Verify the sending subdomain in Resend.
+3. In [Firebase](https://console.firebase.google.com/), verify email/password and TOTP authentication and configure Google sign-in. Create your initial administrator using Authentication → Users and keep its Firebase UID for step 5. Production identities are separate from local accounts.
 
-4. Open [Karya Actions](https://github.com/vkeerthivikram/karya/actions/workflows/ci.yml), select **Run workflow** on **main**, choose **prepare**, check the commit and approve the production job. The job builds the image, migrates Neon and writes runtime credentials into Secret Manager. Copy the full image URI ending in @sha256 and its digest from the run summary. If the job fails, check the logs and secret versions before retrying. Migrations may already have run.
+   Apply the DNS records from `./karya dns` for karya.vkvikram.com. Verify the sending subdomain in Resend.
 
-5. Run `./karya foundation` locally. Enter the Firebase admin UID and the full image URI from the approved run. Review the service Terraform plan. This step requires elevated permissions once. It creates the Cloud Run service, assigns its runtime identity and sets up the reminder queue and scheduler. The GitHub deployment identity cannot create projects or grant itself IAM permissions. Cloud Run will be publicly reachable at this stage.
+4. Open [Karya Actions](https://github.com/vkeerthivikram/karya/actions/workflows/ci.yml), select **Run workflow** on **main**, choose **prepare**, check the commit and approve the production job. The job builds the image, migrates Neon and writes runtime credentials into Secret Manager. Copy the full image URI ending in @sha256 and its digest from the run summary.
+
+   If the job fails, check the logs and secret versions before retrying. Migrations may already have run.
+
+5. Run `./karya foundation` locally. Enter the Firebase admin UID and the full image URI from the approved run. Review the service Terraform plan.
+
+   This one-time step requires elevated permissions. It creates the Cloud Run service, assigns its runtime identity and sets up the reminder queue and scheduler. The GitHub deployment identity cannot create projects or grant itself IAM permissions. Cloud Run will be publicly reachable at this stage.
 
 6. Run **deploy** on the same main commit and approve the production job. It migrates the database, updates Cloud Run with the built image digest, deploys Firebase Hosting, and checks public configuration and anonymous denial. Verify HTTPS, MFA, assignment and delivery as described in [deployment checks](deploy.md#5-verify-business-flows). Use `./karya verify` once custom DNS and TLS are ready.
+
+## Acceptance checks
+
+[Acceptance](../.github/workflows/acceptance.yml) runs on pull requests and when called by the manual workflow. It builds the client, runs focused Python lint and Chromium checks, tests the Compose worker with Mailpit, and checks client validation, Python tests and generated types. It also migrates disposable PostgreSQL, runs the database checks, builds and imports the production image, and validates and tests both Terraform roots. The Compose step runs on the CI runner and has no production credentials.
 
 ## Security checks
 
@@ -59,6 +69,18 @@ Every manual Karya run starts the same security checks alongside the tests. Both
 
 ## Local keys
 
-Create a private .env from .env.example using the README command and restart ./karya local. The local Python launcher reads only the listed server variables. Shell variables override values in .env. RESEND_KEY overrides the encrypted local mail setting. Select your AI provider and model in admin settings. If you haven't saved a key there, the server uses the matching local provider key. Keep the existing encrypted vault and backups private. Vite does not read .env and the Docker build excludes it.
+From the repository root, create a private file only if one does not already exist.
+
+```sh
+test -e .env || install -m 600 .env.example .env
+```
+
+Edit the private file and restart `./karya local`. The [launcher](../local_stack.py) rejects symlinks and files with group or other permissions. It reads the mail keys, provider keys and `APPROVED_AI_BASE`.
+
+To change the reporting timezone, export `KARYA_TIMEZONE` in the shell before startup. The launcher does not load that setting from `.env`. Shell variables override values in .env. RESEND_KEY overrides the encrypted local mail setting.
+
+Select your AI provider and model in admin settings. If you haven't saved a key there, the server uses the matching local provider key.
+
+Keep the existing encrypted vault and backups private. Vite does not read .env and the Docker build excludes it.
 
 See [GitHub manual runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) and [Google Cloud federation for deployment pipelines](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines).

@@ -14,9 +14,11 @@
 
 ## AI boundaries
 
-The previous query could skip the selected task if 250 other tasks had earlier deadlines. The client now sends its ID separately. The server prioritizes it within the authorized project and fills the remaining slots with unfinished tasks first. Archived, missing and cross-project selections return 404 before quota is consumed. Workload totals cover all unarchived tasks.
+The previous query could skip the selected task if 250 other tasks had earlier deadlines. The client now sends the selected task ID separately. The server prioritizes it within the authorized project and fills the remaining slots with unfinished tasks first. Archived, missing and cross-project selections return 404 before quota is consumed. Workload totals cover all unarchived tasks.
 
-The test used 301 visible tasks. It verified the selected task, 250-record limit, truncation flag, aggregate counts, role restrictions, absence of account emails and provider credentials, and separation of instruction-like titles and labels from system instructions. Chromium also confirmed that a reload never replays a pending generation and a late answer cannot populate a revisited view. These checks cover application behavior. The separate live follow-up below covers four specific cases.
+The test used 301 visible tasks. It verified the selected task, 250-record limit, truncation flag, aggregate counts, role restrictions, absence of account emails and provider credentials, and separation of instruction-like titles and labels from system instructions.
+
+Chromium also confirmed that a reload never replays a pending generation and a late answer cannot populate a revisited view. The live tests below cover four specific provider responses.
 
 ## Live AI follow-up · 18 December 2026
 
@@ -31,7 +33,7 @@ The optional live test called FastAPI's AI route with a test employee, disposabl
 
 The first search missed "Cobalt lighthouse calibration" because the search checked only the first 250 records. Ask and Search now rank explicit task references and matching title words within the authorized project before applying that cutoff. An explicit selection still takes priority. The automated reproduction returned task 5 instead of 302 before the fix and passed afterward. Archived and foreign selections were rejected before provider contact. All 19 Python tests and the separate PostgreSQL smoke suite passed.
 
-Each result describes one test case. The title ranker uses up to 12 words and 12 explicit references. It cannot guarantee retrieval for paraphrases without overlapping words, or exhaustive analysis of all 1,500 records. The prompt checks cover specific markers and refusal behavior. Other injection attempts may behave differently.
+Each result describes one test case. The title ranker uses up to 12 words and 12 explicit references. It can miss paraphrases that share no words with the title. A match doesn't mean the model examined all 1,500 records. The prompt checks cover specific markers and refusal behavior. Other injection attempts may behave differently.
 
 To repeat, run `PYTHONPATH=. .venv/bin/python tools/live_ai.py --live-small` or use `--live-large`. Each option sends two paid requests with local Astra configuration. Keep this outside automated CI.
 
@@ -51,7 +53,9 @@ The scoped board took one HTTP request throughout. SQL statements fell from 12 t
 
 ### Checking the 300-task slowdown
 
-The intermediate run measured 19.4 ms for the 300-task API and 17.3 ms for the 1,500-task API. The final run above includes the workstation disconnect fix. The variation warranted a controlled comparison. The 1,500-task full snapshot also varied from 81.3 ms in the intermediate run to 145.6 ms in the final run. The snapshot path was unchanged.
+The intermediate run measured 19.4 ms for the 300-task API and 17.3 ms for the 1,500-task API. The final run above includes the workstation disconnect fix.
+
+Even though the snapshot code stayed the same, the 1,500-task full snapshot varied from 81.3 ms in the intermediate run to 145.6 ms in the final run. A controlled comparison was needed to isolate the effect of the fix.
 
 Two additional experiments alternated the old board function from commit 6135f21 and the revised one against the same records, checking identical returned boards. Each discarded two warmup pairs and measured 40 pairs per size. HTTP comparisons used the same server and included JSON parsing. Values are median milliseconds.
 
@@ -65,7 +69,7 @@ The 300-task HTTP slowdown did not repeat. The 30-task paired HTTP median increa
 
 ## Repeating the tests
 
-Use the [local prerequisites](../README.md) and a running local PostgreSQL container. Install the matching Playwright browser engines and OS dependencies. The browser sweep accepts an optional KARYA_WEBKIT launcher override for hosts that need a local library path.
+Use the [persistent local setup](../README.md#try-it-locally) and leave the workstation running for `verify_local.py`. The temporary Compose demo uses different ports and fixtures. Install the matching Playwright browser engines and OS dependencies. The browser sweep accepts an optional KARYA_WEBKIT launcher override for hosts that need a local library path.
 
 ```sh
 npm run build

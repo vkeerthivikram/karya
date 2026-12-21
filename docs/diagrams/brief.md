@@ -1,5 +1,7 @@
 # Karya workflow diagrams
 
+Use the first diagram to follow a dashboard click through to a task update. The second traces a reminder from scheduling to delivery.
+
 ## Drill-down and update
 
 ```mermaid
@@ -19,11 +21,16 @@ sequenceDiagram
     API-->>UI: Records or empty view
     User->>UI: Open task
     UI->>API: GET /api/tasks/{id}/focus
-    API->>DB: Recheck membership and related work
-    UI->>API: PATCH task with version and operation key
-    API->>DB: Check authority, update, log and commit
-    API-->>UI: Confirmed revision
-    UI->>API: Refetch list and dashboard on return
+    API->>DB: Check membership and task visibility
+    alt Independent task outside the viewer's assignments and creations
+        API-->>UI: 404 Task unavailable
+    else Visible task
+        API-->>UI: Task and visible related work
+        UI->>API: PATCH task with version and operation key
+        API->>DB: Validate change and record completion on transition to Done
+        API-->>UI: Confirmed revision
+        UI->>API: Refetch list and dashboard on return
+    end
 ```
 
 ## Overdue delivery
@@ -37,7 +44,11 @@ sequenceDiagram
     participant API as FastAPI
     participant Admin
     Tick->>DB: Lock due tasks, skip locked
-    Tick->>DB: Insert unique pending job
+    alt Independent and strictly past deadline
+        Tick->>DB: Deduplicate by task, recipient and deadline revision
+    else Team review
+        Tick->>DB: Schedule due warning, repeat or escalation when eligible
+    end
     Worker->>DB: Lock job and recheck eligibility
     alt Completed, archived, rescheduled or reassigned
         DB-->>Worker: Cancelled with reason
@@ -50,8 +61,10 @@ sequenceDiagram
             Worker->>DB: Retry scheduled with backoff
         else Eighth failure
             Worker->>DB: Failed
-            Admin->>API: Request retry
-            API->>DB: Check admin access and requeue eligible job
+            Admin->>API: POST /api/retry-mail
+            API->>DB: Check recent admin login and lock Failed job
+            API->>DB: Reset failure count and record Pending
+            Worker->>DB: Recheck eligibility before sending
         end
     end
 ```
@@ -113,6 +126,14 @@ erDiagram
     USERS o|--o{ EVENTS : actor
     TASKS ||--o{ COMPLETIONS : finishes
     USERS ||--o{ COMPLETIONS : assignee
+    USERS o|--o{ COMPLETIONS : actor
+    COMPLETIONS {
+      int id PK
+      int task FK
+      int owner FK
+      int actor FK
+      int at
+    }
     TASKS ||--o{ MAIL_JOBS : schedules
     USERS ||--o{ MAIL_JOBS : recipient
     MAIL_JOBS ||--o{ MAIL_ATTEMPTS : records
@@ -141,14 +162,17 @@ erDiagram
 
 ```mermaid
 flowchart LR
-    PR[GitHub Actions] --> Tests[Acceptance and security]
-    Tests --> Demo[Compose web and worker image]
+    PR[Pull request] --> Checks[Acceptance and security]
+    Manual[Manual main workflow] --> Checks
+    Checks --> Demo[Compose web and worker image]
     Demo --> Postgres[Temporary PostgreSQL]
     Demo --> Mailpit
-    Tests --> Approval[Approved main release]
+    Checks -->|Pull request or verify| Stop[Report results]
+    Checks -->|Manual prepare or deploy| Approval[Production approval]
     Approval --> Registry[Artifact Registry digest]
     Registry --> Migration[Neon migration and runtime grants]
-    Migration --> API[Cloud Run FastAPI]
+    Migration --> Prepared[Prepare stops here]
+    Migration -->|Deploy| API[Cloud Run FastAPI]
     API -. Release complete .-> Publish[Publish Hosting assets]
     Browser --> Hosting[Firebase Hosting]
     Hosting --> API

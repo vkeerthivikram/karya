@@ -6,11 +6,11 @@ See the [workspace visibility retest](visibility-performance.md) for shared and 
 
 See the [workflow follow-up](workflow-performance.md) for the Timeline, Team and save retests against this build.
 
-19 December 2026 · Local PostgreSQL 17.12 and headless Chromium · [Harness](../tools/benchmark.py) · [Prior results](regression-performance.md)
+19 December 2026 · Local PostgreSQL 17.12 and headless Chromium · [Benchmark script](../tools/benchmark.py) · [Prior results](regression-performance.md)
 
-The original browser timers recorded a drop from 55 to 27 ms for opening a drawer at 30 tasks and from 64 to 63 ms for changing status at 300 tasks. The 1 ms difference alone tells us little. The [content check](#why-the-two-timers-differ) measured when the card appeared in its new lane. That time fell from 28 to 20.9 ms.
+The original browser timers recorded a drop from 55 to 27 ms for opening a drawer at 30 tasks and from 64 to 63 ms for changing status at 300 tasks. A 1 ms change in the status timer tells us little about when the card moved. The [content check](#why-the-two-timers-differ) measured when the card appeared in its new lane. That time fell from 28 to 20.9 ms.
 
-Across 15 direct visits at 1,500 tasks, the sum of medians fell from **933 to 880 ms** (5.7% less time, 1.06×). Eleven routes improved, two tied and two were slower. All 15 were faster than the historical original, which totaled 1,501.5 ms (1.71× comparing across runs). The historical 100× goal remains unmet. These equal-weight visits exclude process startup, login, external providers and hosted network time.
+Across 15 direct visits at 1,500 tasks, the sum of medians fell from **933 to 880 ms** (5.7% less time, 1.06×). Eleven routes improved, two tied and two were slower. All 15 were faster than the historical original, which totaled 1,501.5 ms (1.71× comparing across runs). The results fell short of the 100× goal. These equal-weight visits exclude process startup, login, external providers and hosted network time.
 
 ## Direct visits and interactions
 
@@ -45,7 +45,7 @@ Each build has three runs of three samples per action. The final run added a hom
 | Status 1500 | 65, 64, 64, 63, 65, 64, 65, 65, 64 | 67, 65, 64, 65, 64, 58, 58, 60, 64 | 64 | 64 | 1.00× | 64 |
 | Dependency edit | 86, 96, 62, 99, 87, 84, 90, 64, 88 | 92, 92, 88, 94, 90, 90, 66, 66, 94 | 87 | 90 | 0.97× | 87.5 |
 
-**Slower medians** included Timeline (+6 ms), Team (+1 ms), and editing a dependency on a 1,498-link chain (+3 ms). Timeline had a large spread, with updated run medians of 65, 87 and 58 ms. The large project trials also had small increases for the List archive (+1.2 ms) and the API archive (+2.1 ms). The sample sizes limit confidence in small changes.
+**Slower medians** included Timeline (+6 ms), Team (+1 ms), and editing a dependency on a 1,498-link chain (+3 ms). Timeline had a large spread, with updated run medians of 65, 87 and 58 ms. The large project trials also had small increases for the List archive (+1.2 ms) and the API archive (+2.1 ms). We ran too few trials to know whether these small increases would persist.
 
 ## Why the two timers differ
 
@@ -131,7 +131,11 @@ Five clients shared one account, with 100 ms between reads for eight seconds. Th
 
 ## Reproduction
 
-Use [the local setup](bulk-performance.md#reproduce) with the same updated script in each checkout. The previous local build was uncommitted. Its results here preserve the comparison. Run from each project root with the local PostgreSQL container available. Each invocation creates a disposable database.
+Use [the local setup](bulk-performance.md#reproduce) with the same updated script in each checkout. The current script visits Dashboard directly. Keep the same [route readiness checks](../tools/benchmark.py) on both sides of a comparison and distinguish Home from the newer report tabs.
+
+We recorded the previous local build's results here because that build was never committed.
+
+Run from each project root with the local PostgreSQL container available. Each invocation creates a disposable database.
 
 ```sh
 npm run build

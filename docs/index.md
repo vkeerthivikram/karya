@@ -1,17 +1,20 @@
 # Karya documentation
 
+[Watch the product tour](../README.md#product-tour) · [Jump to a chapter](demo.md#tour-chapters) · [Run the demo](demo.md#defence-presentation)
+
 Start with the [local setup](../README.md#try-it-locally) or [contributor guide](../AGENTS.md). For the December production rollout, see [verification](verification.md) and [release history](sdlc.md).
 
 ## Choose a workflow
 
 | Decision | Team review | Independent tasks |
 | --- | --- | --- |
-| When can a parent close? | After its children finish and review conditions pass | While children remain open, subject to explicit dependencies |
-| Who controls progress? | Project rules allow manager intervention | Creator and assignee. A manager title alone grants no override |
+| Who can read a task? | Active project members | Its creator and current assignee, while they remain members |
+| When can a parent close? | The assignee signs off once subtasks and prerequisites are complete. | Once prerequisites are complete, even with open subtasks. |
+| Who can change status? | The creator, assignee or project manager, subject to parent review | The creator or assignee |
 | What gets scheduled? | Configurable warnings, recurring overdue mail and escalation | One overdue notice per task, recipient and deadline revision |
 | Where are the rules? | [Original requirements](prd.md) | [Operational requirements](operational-requirements.md) |
 
-Both modes require approved membership to view project work. A task and its children count separately. For a demonstration with synthetic users and captured mail, follow the [demo guide](demo.md).
+Each task and subtask counts separately. Assigning an independent subtask does not grant access to its parent. See [dashboard definitions](operational-requirements.md#dashboard-definitions) for how reassignment affects history, or try the [demo](demo.md) with test accounts and captured mail.
 
 ## Find an answer
 
@@ -22,7 +25,7 @@ Both modes require approved membership to view project work. A task and its chil
 
 ## Performance and regression history
 
-Each report preserves its original fixture, baseline and measurement method. Compare matched workloads within a report. These local timings do not establish production latency.
+Compare runs that used the same test data, baseline and timing method. These reports measure local performance.
 
 - [Dashboard, Assistant and task detail](route-performance.md)
 - [Workspace visibility and page speed](visibility-performance.md)

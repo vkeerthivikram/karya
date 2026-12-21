@@ -22,6 +22,8 @@ This guide describes the repository configuration. Compare it with the target en
 
 The [browser fixture](../tools/ui_character_smoke.py) uses a disposable SQLite database and test identities. It disables mail delivery and skips sign-in. Keep it on loopback.
 
+Stop the persistent server before starting the [Compose demonstration](../compose.yaml). Both use port 8177. It uses temporary PostgreSQL on `127.0.0.1:55571`, Mailpit SMTP on port 11071 and the Mailpit UI on port 18071. A separate worker shares the demo image. Follow the [startup and cleanup instructions](demo.md#defence-presentation).
+
 ## Which tool owns each resource?
 
 | Owner | Resources and lifecycle |
@@ -33,7 +35,9 @@ The [browser fixture](../tools/ui_character_smoke.py) uses a disposable SQLite d
 | [Database provisioner](../provision_db.py) | Alembic upgrades, runtime role and grants, initial runtime connection secret and requested mail credential publication |
 | Operator | Billing, DNS records, Neon backup and restore, Firebase bootstrap user and providers, Resend verification, environment reviews and secret rotation |
 
-Keep both Terraform states and `.local/project-id` private and recoverable. The bootstrap state supplies project and web configuration to the service launcher. If state is missing, recover it and compare resource identities before applying. A new bootstrap can create a second billable project. For an existing service, give Terraform the deployed image digest unless the release explicitly changes it.
+Keep both Terraform states and `.local/project-id` private and recoverable. The bootstrap state supplies project and web configuration to the service launcher.
+
+If state is missing, recover it and compare resource identities before applying. A new bootstrap can create a second billable project. For an existing service, give Terraform the deployed image digest unless the release explicitly changes it.
 
 ## Requests and identities
 
@@ -47,7 +51,9 @@ Keep both Terraform states and `.local/project-id` private and recoverable. The 
 
 The service runs in `us-central1` and can scale from zero to two instances. Each instance has one CPU, 512 MiB of memory and a limit of eight concurrent requests. Cold starts, database connections, query time and provider latency determine effective throughput. A budget alert cannot cap spending.
 
-The `karya-mail` queue permits one concurrent dispatch and one dispatch per second. A callback may process multiple rows. Long delays are split into wake-ups at most 27 days apart. On 21 December 2026, production ran `karya-recover` at minute 17 of each hour. [Terraform](../infra/main.tf) specifies every minute. The application workflow leaves the deployed schedule alone. Review database active hours and request costs before applying that change. An outage can delay reminders. See [delivery semantics](architecture.md#what-happens-after-a-deadline).
+The `karya-mail` queue permits one concurrent dispatch and one dispatch per second. A callback may process multiple rows. For longer delays, Karya schedules wake-ups at most 27 days apart.
+
+On 21 December 2026, production ran `karya-recover` at minute 17 of each hour. [Terraform](../infra/main.tf) specifies every minute. The application workflow leaves the deployed schedule alone. Review database active hours and request costs before applying that change. An outage can delay reminders. See [delivery semantics](architecture.md#what-happens-after-a-deadline).
 
 | Sensitive material | Where it belongs |
 | --- | --- |
@@ -58,7 +64,7 @@ The `karya-mail` queue permits one concurrent dispatch and one dispatch per seco
 | Optional signed receipt secret | Separately configured `RESEND_WEBHOOK_SECRET`. The base service template does not inject it. |
 | Local passwords, vault and backups | `.local/workspace` with restricted access. Keep a protected copy of the vault key separate from backup files. |
 
-With the local database running, `.venv/bin/python local_backup.py` writes an encrypted session-free snapshot, restores it to a temporary database and checks counts. The launcher runs the same check before upgrading a versioned workspace that falls behind head. This check covers only the workstation. Test a separate Neon restore before hosted migrations.
+With the local database running, `.venv/bin/python local_backup.py` writes an encrypted snapshot that excludes sessions, restores it to a temporary database and checks counts. The launcher runs the same check before upgrading a versioned workspace that falls behind head. This check covers only the workstation. Test a separate Neon restore before hosted migrations.
 
 ## Diagnose by symptom
 
@@ -68,7 +74,7 @@ With the local database running, `.venv/bin/python local_backup.py` writes an en
 | HTML arrives at an API URL | Check rewrite order, service name and region in `firebase.json`. |
 | Sign-in works but access is missing | Compare Firebase UID, application role, active membership and pending requests. |
 | Task updates fail immediately after release | Compare Alembic head and runtime grants on totals, events, receipts and sequences. |
-| Reminders run late | Check task state and deadline, queue backlog, last scheduler invocation, worker audience and failed mail events. |
+| Reminders run late | Check the workflow and deadline first. Inspect [Delivery desk](operations.md#delivery-and-recovery), queue backlog, worker identity and the last scheduler invocation. |
 | Provider accepted mail but nobody saw it | Check address, spam folder and provider delivery events. Signed receipts require separate configuration. |
 
 Use the admin audit log and `Server-Timing` first. [Operations](operations.md) describes optional tracing and signed receipts. Keep session headers, provider payloads and connection strings out of diagnostic reports.

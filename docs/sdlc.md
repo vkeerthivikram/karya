@@ -4,9 +4,9 @@
 
 **18–21 December 2026 · Application history through [c21c164](https://github.com/vkeerthivikram/karya/commit/c21c164)**
 
-Karya went from a Python task-management brief to a hosted React and FastAPI application. The strongest end-to-end evidence is a real project membership change followed by employee work, completion and inbox delivery. The 20 December release replaced Home for all three roles. The next release added independent projects and scoped reporting. Its deployment passed, and signed-in production checks of the new screens remain open.
+Karya began as a Python task management brief. Tests of the hosted React and FastAPI app covered a project membership change, task completion and inbox delivery. The 20 December release replaced Home for all three roles. The next release added independent projects and scoped reports. Deployment passed. Signed-in checks of the new screens remain open.
 
-This account combines the project handoff, Git history, test reports and release runs. The first published snapshot already contains a working system. The early decisions below reconstruct the brief and implementation without assigning an individual commit to every design step.
+The first published snapshot already contained a working system. The early history draws on the project handoff, Git commits, test reports and release runs. Some decisions predate the first commit.
 
 ## 1. Discovery and scope · 18 December
 
@@ -34,7 +34,7 @@ The [first publication](https://github.com/vkeerthivikram/karya/commit/c588543) 
 
 ## 3. Integration and first production release · 18 December
 
-The [initial verification](verification.md) recorded a build, 15 API tests, a PostgreSQL migration smoke test and an encrypted snapshot restored to a temporary database. A [later sweep](local-sweep.md) recorded 19 Python tests, concurrent edits, lost-response retries, browser checks and captured mail. These counts describe separate snapshots.
+[Initial checks](verification.md) covered a build, 15 API tests, a PostgreSQL migration smoke test and an encrypted snapshot restored to a temporary database. A [later sweep](local-sweep.md) covered 19 Python tests, concurrent edits, lost-response retries, browser checks and captured mail. The two runs tested different builds.
 
 During provisioning, anonymous requests to `/api/state` returned **500** because Cloud Run could not validate the Neon TLS connection. Configuring the Linux system CA bundle restored the expected **401** while public configuration returned **200**. The [first successful deployment](https://github.com/vkeerthivikram/karya/actions/runs/50325803892) ran at `36c83bc`. Commit `ac85e46` recorded the connection configuration in source. A rendered login page alone would have missed the database failure.
 
@@ -80,16 +80,22 @@ Release `159ff5d` introduced [admin controls](../src/AdminDashboard.tsx), [manag
 
 [Release c21c164](https://github.com/vkeerthivikram/karya/actions/runs/50726865008) added a project workflow choice, weekly completion snapshots and a delivery attempt log. Existing projects kept Team review. The [route retest](route-performance.md) measured local performance. The [verification record](verification.md) separates the restore rehearsal, production migration and public probes from signed-in acceptance.
 
+### Documentation and tour
+
+The [documentation refresh](https://github.com/vkeerthivikram/karya/commit/a0a83bb) followed the application release. The [7:47 tour](demo.md#tour-chapters) compares the two workflows, weekly reporting and Delivery desk. It uses local accounts and Mailpit. Its AI planning example uses a prepared response.
+
 ## 8. Operations, recovery and remaining work
 
 The [manual workflow](../.github/workflows/ci.yml) separates verification, first-image preparation and deployment. A push alone does not deploy. Operators use the [infrastructure guide](infra.md) and [release procedure](deployment.md) to check the image, database revision, grants, service traffic and client assets together.
 
-For a delivery incident, follow the task's next wake, pending job, worker callback, provider result and mailbox separately using [Operations](operations.md). For a compatible code regression, review and deploy a revert. For incompatible data changes, pause writes and workers, preserve state and validate an isolated restore before cutover. A code revert cannot undo sent mail or schema changes. An isolated restore of a production backup passed. Recovery involving a live database cutover remains untested.
+For delayed mail, check the next scheduled scan, job state, worker callback, provider result and mailbox. See [Operations](operations.md).
+
+A reviewed revert can fix a code regression if the schema stays compatible. It cannot recall mail or undo a migration. For incompatible data changes, pause writes and workers, preserve state and test an isolated restore before switching databases. The production backup passed an isolated restore. A live cutover remains untested.
 
 **Next acceptance pass**
 
 1. On the released build, sign in as manager, open a workload count and compare the task IDs against the same project and filters in List. Check the employee Underway list and admin review queue in separate sessions.
 2. Measure the new Home on representative hosted accounts. Recheck archive outliers and Board latency with matched fixtures before setting a performance target.
-3. Verify signed-out tour playback and review frames for sensitive information before relying on the recording externally. The release record does not establish submission or reviewer acceptance.
+3. Check [signed-out playback](verification.md#product-tour) after publishing the README and MP4 together. The release record does not establish submission or reviewer acceptance.
 
-The system was live at the recorded release. Retirement and data disposal had not occurred.
+At the time of release, Karya was live. The team had neither retired the service nor disposed of its data.

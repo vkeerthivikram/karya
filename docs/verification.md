@@ -11,10 +11,17 @@
 
 Signed-in production drill-downs, real inbox delivery and live provider responses were outside this release check. See the [acceptance plan](test-plan.md) for follow-up.
 
+## Product tour
+
+The [7:47 walkthrough](demo.md#tour-chapters) shows local workflows. The repository export is 1440 × 900 at 25 fps. The smaller upload is 1280 × 800 at 12 fps. Both have 15 chapters and 58 English subtitle cues.
+
+We checked that both MP4 files decode, play audio and show matching chapters and subtitles. We also checked that the recording hides the sender in Mailpit. The AI planning response was prepared for the demonstration.
+
+On 21 December 2026, anonymous requests for the [GitHub upload](https://github.com/user-attachments/assets/bbc5fb4d-49ad-4e7b-8f1c-a17a3e789891) returned HTTP 404. Check the [embedded player](../README.md#product-tour) and the repository MP4 in a signed-out browser after publication. Local playback alone cannot establish public availability.
+
 ## 18 December 2026 · Local baseline
 
-The TypeScript and Vite build succeeded. All fifteen API tests passed. Starlette's HTTP test client issued a deprecation warning.
- The PostgreSQL smoke test applied the migrations through d8b441cf0201, exercised the production API with isolated provider adapters and verified that the database rejected event deletion. We restored an encrypted pre-upgrade snapshot into a temporary database.
+The TypeScript and Vite build and all fifteen API tests passed. Starlette's HTTP test client issued a deprecation warning. The PostgreSQL smoke test applied the migrations through d8b441cf0201, exercised the production API with isolated provider adapters and verified that the database rejected event deletion. We restored an encrypted pre-upgrade snapshot into a temporary database.
 
 The [benchmark report](performance.md) covers retry, conflict, cursor, database lock and load checks. The container build and isolated API import passed. Python and npm production dependency audits reported no known vulnerabilities in this run.
 
@@ -46,7 +53,9 @@ All of these browser checks passed.
 
 ## Scope
 
-This run excluded cloud hosting, public DNS, live email delivery and paid AI services. Tests used signed local receipt events and simulated provider responses. These tests cannot establish production capacity or certify security independently. The local screenshots show the sign-in flow. Use approved real work for signed-in demo captures.
+This run excluded cloud hosting, public DNS, live email delivery and paid AI services. Tests used signed local receipt events and simulated provider responses. The results leave production capacity and independent security review open.
+
+Use synthetic accounts and tasks for signed-in demo captures. Keep credentials and authenticator setup off screen.
 
 ## Reproduction
 

@@ -8,7 +8,9 @@ See the [19 December follow-up](regression-performance.md) for bulk archive, hom
 
 18 December 2026 · Baseline `df07b2e` · [Benchmark script](../tools/benchmark.py)
 
-Across 15 direct visits at 1,500 tasks, the sum of the six-trial medians fell from 3,775.5 ms to 1,516.5 ms (2.49×). The sum gives every route equal weight, so it cannot predict a typical session length. The largest improvement in a single interaction was a 1,498-link dependency edit, from 1,141 to 92 ms. The app did not reach 100×.
+Across 15 direct visits at 1,500 tasks, the sum of the six-trial medians fell from 3,775.5 ms to 1,516.5 ms (2.49×). The sum gives every route equal weight, so it cannot predict a typical session length.
+
+Editing a 1,498-link dependency chain showed the largest improvement for a single interaction. It took 92 ms, down from 1,141 ms. The app did not reach 100×.
 
 ## Browser results
 
@@ -41,7 +43,9 @@ Each cell in the four run columns lists three timings in milliseconds. Both pass
 | Drawer 300 | 63, 55, 64 | 61, 54, 59 | 57, 62, 54 | 66, 54, 53 | 60.0 | 55.5 | 1.08× |
 | Status 300 | 96, 64, 64 | 64, 64, 64 | 63, 65, 64 | 97, 64, 64 | 64.0 | 64.0 | 1.00× |
 
-The first 15 rows form the route comparison. The 30-task board includes the first browser navigation. The 30- and 300-task board medians increased by 16.5 and 8.5 ms. The larger board's drawer and status changes were nearly flat. The main JS bundle grew from 132.88 to 137.51 kB gzip as views moved into the initial bundle. Recheck cold startup on slower devices before drawing conclusions from small differences.
+The first 15 rows form the route comparison. The 30-task board includes the first browser navigation. The 30- and 300-task board medians increased by 16.5 and 8.5 ms. The larger board's drawer and status changes were nearly flat.
+
+The main JS bundle grew from 132.88 to 137.51 kB gzip as views moved into the initial bundle. Recheck cold startup on slower devices before drawing conclusions from small differences.
 
 ## What changed
 
@@ -74,8 +78,12 @@ The 300-task scoped API read was slower in both passes. Even with fewer queries,
 
 ## Reproduction and limits
 
-Follow the [local setup](performance.md#how-to-reproduce). Run `npm run build` then `PYTHONPATH=. .venv/bin/python tools/benchmark.py` from each checkout with the same updated benchmark script. The optional Locust environment must exist for throughput numbers. Each run creates, migrates and drops a disposable database in the local PostgreSQL container.
+Follow the [local setup](performance.md#how-to-reproduce). Run `npm run build` then `PYTHONPATH=. .venv/bin/python tools/benchmark.py` from each checkout with the same updated benchmark script. Install Playwright Chromium before the browser runs. The benchmark script skips throughput measurements when `.local/load-venv/bin/locust` is absent. Each run creates, migrates and drops a disposable database in the local PostgreSQL container.
 
-Tests used headless Chromium, one local API worker, PostgreSQL 17.12, one signed-in manager, one project and 200-character task descriptions. Route timing runs from navigation start to the expected view heading without the loading placeholder, plus two animation frames. Board readiness requires a card and direct task readiness requires the drawer. Interaction timers include frame polling. The dependency timer starts at form submission and ends after the editor closes. The script checks HTTP success and reads back the stored title and dependency separately. It also checks cursor coverage and idempotent concurrent commands.
+Tests used headless Chromium, one local API worker, PostgreSQL 17.12, one signed-in manager, one project and 200-character task descriptions.
 
-These samples exclude live providers, hosted network latency, sign-in timing, admin-only routes and sustained multi-account traffic. Frame waits alone exceed the roughly 2.5 ms per visit that the 100× target would allow under this measurement.
+Route timing runs from navigation start to the expected view heading without the loading placeholder, plus two animation frames. Board readiness requires a card and direct task readiness requires the drawer. Interaction timers include frame polling. The dependency timer starts at form submission and ends after the editor closes.
+
+The script checks HTTP success and reads back the stored title and dependency separately. It also checks cursor coverage and idempotent concurrent commands.
+
+These samples exclude live providers, hosted network latency, sign-in timing, admin-only routes and sustained multi-account traffic. See [the later visibility study](visibility-performance.md) for separate Team review and Independent tasks results. Frame waits alone exceed the roughly 2.5 ms per visit that the 100× target would allow under this measurement.

@@ -1,16 +1,16 @@
 # Karya product requirements
 
-**21 December update.** Team review remains the default. [Independent tasks](operational-requirements.md) adds separate parent closure, creator and assignee permissions, weekly completion history and overdue delivery tracking. Use [the acceptance matrix](test-plan.md) for these rules. The original requirements below describe Team review.
+The requirements below describe Team review, the default workflow. On 21 December, Karya added [Independent tasks](operational-requirements.md). In this mode, the parent can close while subtasks remain open. Only the creator and current assignee can read a task while they belong to the project. Both workflows support weekly completion history and delivery tracking. See [acceptance tests](test-plan.md).
 
 [README](../README.md) · [Development and release history](sdlc.md) · [Demo](demo.md)
 
-**Baseline** — 20 December 2026, [159ff5d](https://github.com/vkeerthivikram/karya/commit/159ff5d). This retrospective PRD combines the original task-management brief with the scope delivered by this release. The acceptance checks describe expected behavior. The [evidence record](sdlc.md#verification-by-requirement) identifies which checks ran and where.
+This document compares the original brief with the 20 December 2026 release, [159ff5d](https://github.com/vkeerthivikram/karya/commit/159ff5d). The acceptance checks describe expected behavior. The [evidence record](sdlc.md#verification-by-requirement) lists the checks that ran and their environments.
 
 ## Product decision
 
-A team needs to know who owes the next action, when it is due and who takes over if someone leaves. A single completion checkbox loses that distinction when one person prepares work and another accepts it. Karya gives each deliverable its own owner and deadline, keeps final review with the parent task and escalates unresolved delays to the project manager.
+The person who prepares work and the person who accepts it may have different deadlines. Karya tracks each assignment separately. The parent task records the final review, and the project manager receives escalations for unresolved delays.
 
-**The primary success case** is a manager assigning a review, a teammate finishing a separately due subtask, and the reviewer deliberately closing the parent. If the teammate loses access first, the manager inherits the open work with its original deadline. A saved link and a queued reminder must both respect the change.
+A manager assigns a review and gives a teammate a subtask with its own deadline. Once the teammate finishes, the reviewer closes the parent. If the teammate loses access first, the manager inherits the open work and its deadline. The old link must stop working for the former teammate, and pending reminders must respect the new assignment.
 
 ## People and authority
 
@@ -58,6 +58,11 @@ Completion and archive stop scheduling. Before claiming a message, the worker ch
 
 ## How to judge success
 
-Use a controlled three-person project and record the release, environment and result for each check. For access changes, count successful unauthorized reads and open items left with the removed owner. Both counts must be zero. For reminders, compare eligible task and recipient pairs with observed messages and inspect missing or duplicate deliveries. For review, attempt early closure and verify the final state after reload. For Home, compare each selected count with the task IDs returned under the same filters.
+Record the release, environment and result for each check in a three-person test project.
 
-These are release checks. No adoption rate, reduction in overdue work or production latency target has been established from these tests. The next product decision is whether the new Home reliably points each role to the correct work in production.
+- After removal, verify that the former member can read no project tasks and owns no open items.
+- Compare eligible tasks and recipients with actual messages. Investigate missing or duplicate mail.
+- Try closing a parent early. Reload after review to confirm the final state.
+- On Home, compare each count with the task IDs returned under the same filters.
+
+These checks do not measure adoption, changes in overdue work or production latency. The next production check is whether Home shows each role the correct work.

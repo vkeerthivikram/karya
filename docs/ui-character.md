@@ -2,13 +2,23 @@
 
 On Dashboard, keep Home available beside My work and Work I manage. Only administrators see Delivery desk. Check keyboard focus on a zero-count metric, the empty result and the return link. Open a populated result and confirm the drawer returns to the same filtered view with reduced motion enabled.
 
-As tasks move to Done, the sun rises over the rose mountains. Birds appear when the last task closes. An empty project never counts as complete. The board uses full project totals for the artwork, even when filters hide cards. A partial snapshot cannot set the progress. The task count stays visible. The artwork leaves project data, focus and keyboard navigation unchanged.
+The sun rises over the rose mountains as tasks move to Done. Birds appear when the last task closes. Empty projects never count as complete.
 
-The signed-in homepage opens Dashboard. Managers see a compact team report with the summit behind project health. The My day planner pairs a balloon illustration with their next six assignments, unfinished dependencies, a personal completion ring, recent wins and their deadlines. Managers can reassign at-risk work in projects they manage. The heatmap links each person and date to matching tasks. Only confirmed completions trigger the employee’s paper plane celebration. Reduced motion skips chart and plane animations. Workspace control shows admins a lighthouse over the approval queue, a role chart, ownership bars, AI usage and recent visible activity. The chart excludes pending registrations. Select a slice or its legend to open that directory. Selecting an owner filters the ownership panel. The light sweeps once on entry and follows hover, unless reduced motion is enabled. Only the current role’s landscape loads. Task filters narrow the task statistics. Access counts stay workspace-wide.
+The artwork uses the signed-in reader's full totals, even when filters hide cards. Two members of an independent project can see different progress. A partial snapshot cannot set progress. The task count stays visible, and the artwork leaves data, focus and keyboard navigation unchanged.
 
-Select any headline count to open the matching task list, approval queue, role directory or project ownership page. The status totals, each workload row and the daily completion bars also open details. Completion bars count recorded status changes in the recent activity feed, so they can differ from the current Done count. Task lists preserve dashboard filters and let you narrow by priority. The Dashboard link returns to the previous filters. The personal ring counts currently assigned completed tasks. The last seven days list uses the signed-in employee’s recorded completion events, even if work was later reassigned.
+Dashboard opens after sign-in. Karya loads only the artwork for the current role. Filters narrow task counts. Access counts cover the whole workspace.
 
-The folded marks on headings and board lanes, navigation cues, paper-style empty states and Astra label use the same design. The changes preserve controls, routes, workflow stages, data and authentication. The three WebP landscapes add no packages, polling or extra API calls.
+- **Managers** see the summit behind project health. Select a person and date on the heatmap to open matching tasks. Managers can reassign at-risk work in Team review. In independent projects, only the creator can reassign a task.
+- **Employees** see a balloon beside My day, which lists the next six assignments, deadlines, unfinished dependencies and recent wins. A ring shows personal progress. The paper plane appears only after a confirmed completion. Reduced motion skips the plane and chart animations.
+- **Administrators** see the approval queue, role chart, ownership bars, AI usage and recent visible activity in Workspace control. The chart excludes pending registrations. Select a slice or legend entry to open the directory, or an owner to filter the ownership panel. The lighthouse sweeps once on entry and follows the pointer unless reduced motion is on.
+
+Select any headline count to open the matching task list, approval queue, role directory or project ownership page. The status totals, each workload row and the daily completion bars also open details.
+
+Completion bars count recorded status changes in the recent activity feed, so they can differ from the current Done count. Task lists preserve dashboard filters and let you narrow by priority. The Dashboard link returns to the previous filters. The personal ring counts currently assigned completed tasks. The last seven days list includes work the employee completed even if someone else now owns it.
+
+For **My work** and **Work I manage**, compare the weekly bars with [completion history](design.md#reporting). Open a week, filter its records, open a task and return to the filtered list. A zero count opens an empty result. Delivery desk uses daily delivery outcomes instead of task completions.
+
+Headings, board lanes, navigation, empty states and the Astra label share the folded-paper design. Controls, routes, workflow stages, data and authentication stay the same. The three WebP images require no new packages, polling or API calls.
 
 When progress changes, the artwork animates with CSS transforms and opacity. With reduced motion enabled, it goes straight to the final state.
 
