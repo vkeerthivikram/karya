@@ -34,7 +34,7 @@ fastapi==0.168.3
     # via -r requirements.in
 firebase-admin==7.8.0
     # via -r requirements.in
-google-api-core==2.46.2
+google-api-core[grpc]==2.46.2
     # via
     #   firebase-admin
     #   google-cloud-core
@@ -68,7 +68,7 @@ google-crc32c==1.9.1
     #   google-resumable-media
 google-resumable-media==2.11.1
     # via google-cloud-storage
-googleapis-common-protos==1.76.0
+googleapis-common-protos[grpc]==1.76.0
     # via
     #   google-api-core
     #   grpc-google-iam-v1
@@ -99,7 +99,7 @@ hpack==4.2.0
     # via h2
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx[http2]==0.28.1
     # via
     #   -r requirements.in
     #   firebase-admin
@@ -126,7 +126,7 @@ opentelemetry-api==1.46.2
     #   opentelemetry-instrumentation-sqlalchemy
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
-opentelemetry-exporter-http-transport==0.67b2
+opentelemetry-exporter-http-transport[requests]==0.67b2
     # via opentelemetry-exporter-otlp-proto-http
 opentelemetry-exporter-otlp-common==0.67b2
     # via opentelemetry-exporter-otlp-proto-http
@@ -173,9 +173,9 @@ protobuf==7.37.0
     #   grpcio-status
     #   opentelemetry-proto
     #   proto-plus
-psycopg==3.3.10
+psycopg[binary]==3.3.11
     # via -r requirements.in
-psycopg-binary==3.3.10
+psycopg-binary==3.3.11
     # via psycopg
 pyasn1==0.6.5
     # via pyasn1-modules
@@ -187,7 +187,7 @@ pydantic==2.14.4
     # via fastapi
 pydantic-core==2.50.5
     # via pydantic
-pyjwt==2.15.1
+pyjwt[crypto]==2.15.1
     # via firebase-admin
 requests==2.34.2
     # via
@@ -207,7 +207,6 @@ starlette==1.10.0
 typing-extensions==4.16.0
     # via
     #   alembic
-    #   anyio
     #   fastapi
     #   grpcio
     #   opentelemetry-api
