@@ -1,4 +1,4 @@
-FROM python:3.14-alpine
+FROM python:3.15-alpine
 WORKDIR /srv
 COPY requirements.txt .
 # Keep timezone data for reporting and drop pip's bundled build tools after installation.
